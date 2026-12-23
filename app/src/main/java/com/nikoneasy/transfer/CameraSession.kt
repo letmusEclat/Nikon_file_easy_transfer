@@ -12,6 +12,10 @@ import kotlinx.coroutines.flow.*
 
 enum class ConnectionStatus { IDLE, SEARCHING_WIFI, HANDSHAKING, CONNECTED, RECONNECTING, DISCONNECTED, ERROR }
 
+internal val ConnectionStatus.connecting: Boolean
+    get() = this == ConnectionStatus.SEARCHING_WIFI || this == ConnectionStatus.HANDSHAKING ||
+        this == ConnectionStatus.RECONNECTING
+
 data class Link(
     val status: ConnectionStatus = ConnectionStatus.IDLE,
     val message: String = "Configura la red Wi-Fi de tu cámara",
@@ -25,6 +29,7 @@ class CameraSession(private val wifi: CameraWifiConnector, private val client: D
     private val link = MutableStateFlow(Link())
     val state = link.asStateFlow()
     private var connection: Job? = null
+    private var cleanup: Job? = null
     private var settings = CameraSettings()
     private var retries = 0
     private var connectedAt = 0L
@@ -91,9 +96,20 @@ class CameraSession(private val wifi: CameraWifiConnector, private val client: D
     private fun begin(recovering: Boolean) {
         val generation = link.value.generation + 1
         val previous = link.value.device
+        val pendingCleanup = cleanup
         link.value = Link(if (recovering) ConnectionStatus.RECONNECTING else ConnectionStatus.SEARCHING_WIFI,
             if (recovering) "Restableciendo la conexión…" else "Buscando la cámara…", previous, generation)
+        // A coroutine timeout alone cannot interrupt a socket blocked inside connect/read.
+        val deadline = scope.launch {
+            delay(60_000)
+            val current = link.value
+            if (current.generation == generation && current.status.connecting) {
+                ConnectionLog.add("Tiempo de conexión agotado · ${current.status}")
+                stop(ConnectionStatus.ERROR, "La cámara no respondió en 60 s. Reactiva su Wi-Fi y vuelve a buscar.")
+            }
+        }
         connection = scope.launch {
+            pendingCleanup?.join()
             var retry = recovering
             var message = "Se perdió la conexión"
             while (isActive) {
@@ -130,8 +146,10 @@ class CameraSession(private val wifi: CameraWifiConnector, private val client: D
                     ConnectionLog.failure(if (requestingWifi) "Solicitud Wi-Fi" else "Inicio PTP", e)
                     message = if (requestingWifi) "No se pudo unir a la red de la cámara"
                         else "No se pudo abrir la sesión PTP (${e.javaClass.simpleName})"
-                    if (requestingWifi && !retry) break
-                    if (!requestingWifi && !e.isSessionFailure && (e as? PtpException)?.responseCode != 0x2019) break
+                    // Android also reports an unavailable network when its dialog is dismissed.
+                    // Never reopen that prompt without another explicit request from the user.
+                    if (requestingWifi) break
+                    if (!e.isSessionFailure && (e as? PtpException)?.responseCode != 0x2019) break
                     retry = true
                 }
             }
@@ -139,25 +157,37 @@ class CameraSession(private val wifi: CameraWifiConnector, private val client: D
             wifi.disconnect()
             client.disconnect()
             link.value = link.value.copy(status = ConnectionStatus.ERROR, message = message)
-        }
+        }.also { job -> job.invokeOnCompletion { deadline.cancel() } }
     }
 
     fun disconnect() {
+        ConnectionLog.add(if (link.value.status.connecting) "Búsqueda cancelada" else "Desconexión manual")
+        stop(ConnectionStatus.DISCONNECTED, "Desconectada")
+    }
+
+    private fun stop(status: ConnectionStatus, message: String) {
         val previous = connection
-        if (previous?.isActive == true || client.busy) client.cancelCurrentTransfer()
+        val interrupt = previous?.isActive == true || client.busy
+        connection = null
+        link.value = Link(status, message, generation = link.value.generation + 1)
         previous?.cancel()
-        val generation = link.value.generation + 1
-        link.value = Link(ConnectionStatus.DISCONNECTED, "Desconectada", generation = generation)
-        ConnectionLog.add("Desconexión manual")
-        connection = scope.launch {
+        // Allow Back immediately. A new attempt will wait for these sockets only,
+        // without being silently discarded while the old session is closing.
+        val pendingCleanup = cleanup
+        cleanup = scope.launch(Dispatchers.Main) {
+            pendingCleanup?.join()
+            if (interrupt) {
+                wifi.disconnect()
+                withContext(Dispatchers.IO) { client.cancelCurrentTransfer() }
+            }
             previous?.join()
             client.disconnect()
-            wifi.disconnect()
+            if (!interrupt) wifi.disconnect()
         }
     }
 
     suspend fun disconnectAndWait() {
         disconnect()
-        connection?.join()
+        cleanup?.join()
     }
 }

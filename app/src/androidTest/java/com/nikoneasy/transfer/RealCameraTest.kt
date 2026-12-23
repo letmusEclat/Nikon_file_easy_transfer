@@ -9,6 +9,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
+import android.view.MotionEvent
+import android.view.InputDevice
 import com.nikoneasy.ptpip.Catalog
 import com.nikoneasy.ptpip.ObjectKind
 import com.nikoneasy.ptpip.isMedia
@@ -35,7 +37,7 @@ class RealCameraTest : Instrumentation() {
     }
 
     override fun onStart() {
-        if (mode != "production" && mode != "gallery") {
+        if (mode !in setOf("production", "gallery", "viewer", "navigation")) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "Specify -e mode before testing hardware") })
             return
         }
@@ -44,7 +46,7 @@ class RealCameraTest : Instrumentation() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             runOnMainSync { activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             runBlocking { withContext(Dispatchers.Main.immediate) {
-                if (mode == "gallery") runGallery(activity as MainActivity) else runCamera()
+                if (mode != "production") runGallery(activity as MainActivity) else runCamera()
             } }
         }
         val error = outcome.exceptionOrNull()
@@ -54,7 +56,9 @@ class RealCameraTest : Instrumentation() {
             Bundle().apply { putString("stream", "$result\n") })
     }
 
-    private suspend fun galleryAction(scroll: Boolean): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun galleryAction(
+        scroll: Boolean = false, label: String? = null, click: Boolean = false
+    ): Boolean = withContext(Dispatchers.IO) {
         val root = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).rootInActiveWindow
             ?: return@withContext false
         if (root.packageName?.toString() != targetContext.packageName) return@withContext false
@@ -62,7 +66,8 @@ class RealCameraTest : Instrumentation() {
             if (scroll && node.isScrollable) {
                 return node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
             }
-            if (!scroll && node.text?.toString() == "Ver fotos en la cámara") {
+            if (label != null && (node.text?.toString() == label || node.contentDescription?.toString() == label)) {
+                if (!click) return true
                 var parent: AccessibilityNodeInfo? = node
                 while (parent != null) {
                     if (parent.isClickable) return parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -77,20 +82,83 @@ class RealCameraTest : Instrumentation() {
         perform(root)
     }
 
+    private suspend fun awaitControl(label: String, click: Boolean = false) {
+        withTimeout(10_000) {
+            while (!galleryAction(label = label, click = click)) delay(200)
+        }
+    }
+
+    private suspend fun verifyViewer(vm: MainViewModel, activity: MainActivity) {
+        val photos = vm.state.value.objects.filter { it.kind == ObjectKind.JPEG || it.kind == ObjectKind.RAW }
+        check(photos.size >= 2)
+        val width = activity.window.decorView.width.toFloat()
+        val height = activity.window.decorView.height.toFloat()
+        suspend fun swipe(forward: Boolean) = withContext(Dispatchers.IO) {
+            val root = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).rootInActiveWindow
+            check(root?.packageName?.toString() == targetContext.packageName)
+            val start = SystemClock.uptimeMillis()
+            for (i in 0..16) {
+                val action = when (i) {
+                    0 -> MotionEvent.ACTION_DOWN
+                    16 -> MotionEvent.ACTION_UP
+                    else -> MotionEvent.ACTION_MOVE
+                }
+                val x = if (forward) 0.85f - 0.7f * i / 16 else 0.15f + 0.7f * i / 16
+                val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x * width, height / 2, 0)
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                try { sendPointerSync(event) } finally { event.recycle() }
+                delay(16)
+            }
+        }
+        vm.openPhoto(photos[0])
+        withTimeout(45_000) { vm.photo.first { it?.item == photos[0] && it.image != null } }
+        delay(500)
+        swipe(true)
+        withTimeout(5_000) { vm.photo.first { it?.item == photos[1] } }
+        log("Avance en visor confirmado")
+        delay(700)
+        swipe(false)
+        withTimeout(5_000) { vm.photo.first { it?.item == photos[0] } }
+        withTimeout(45_000) { vm.photo.first { it?.item == photos[0] && it.image != null } }
+        log("Regreso a la primera foto en alta calidad confirmado")
+        vm.closePhoto()
+    }
+
     private suspend fun runGallery(activity: MainActivity) {
         val app = (targetContext.applicationContext as NikonTransferApp).container
         val session = app.session
         val vm = ViewModelProvider(activity)[MainViewModel::class.java]
         try {
-            session.connect(SettingsStore(targetContext).settings.first())
+            withTimeout(5_000) { vm.state.first { it.settings.ssid.isNotBlank() } }
+            awaitControl("Conectar a la cámara", click = true)
             withTimeout(150_000) {
                 val link = session.state.first { it.status in setOf(ConnectionStatus.CONNECTED, ConnectionStatus.ERROR) }
+                check(link.status == ConnectionStatus.CONNECTED)
                 check(link.device?.model?.contains("D5600", true) == true)
                 log("D5600 confirmada · sesión ${link.generation}")
-                withTimeout(12_000) {
-                    while (!galleryAction(scroll = false)) delay(400)
+                awaitControl("Fotos en cámara")
+                log("Galería automática confirmada")
+                if (mode == "navigation") {
+                    awaitControl("Volver al inicio", click = true)
+                    awaitControl("Ver fotos en la cámara")
+                    log("Flecha de regreso confirmada")
+                    awaitControl("Ver fotos en la cámara", click = true)
+                    awaitControl("Fotos en cámara")
+                    withTimeout(30_000) { vm.state.first { it.objects.isNotEmpty() && !it.isLoadingObjects } }
+                    withContext(Dispatchers.IO) { sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+                    awaitControl("Ver fotos en la cámara")
+                    delay(1_000)
+                    check(galleryAction(label = "Ver fotos en la cámara"))
+                    check(session.state.value == link && app.client.hasEventChannel)
+                    log("Regreso de Android confirmado con la misma sesión")
+                    return@withTimeout
                 }
                 val first = vm.state.first { it.objects.isNotEmpty() && !it.isLoadingObjects && it.thumbnails.isNotEmpty() }
+                if (mode == "viewer") {
+                    verifyViewer(vm, activity)
+                    check(session.state.value == link)
+                    return@withTimeout
+                }
                 check(first.objects.size == 30 && first.scanned < first.total)
                 log("Galería abierta · ${first.objects.size} archivos · ${first.total} objetos")
                 repeat(12) {

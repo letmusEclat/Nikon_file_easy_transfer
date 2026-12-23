@@ -4,6 +4,13 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,9 +27,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.DisposableEffect
@@ -33,26 +42,24 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +86,8 @@ import androidx.compose.ui.graphics.Color
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent { NikonApp() }
     }
 
@@ -108,46 +117,119 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
             }
         }.toTypedArray()
     }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val required = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES
             else Manifest.permission.ACCESS_FINE_LOCATION
         if (it[required] == true) viewModel.connect()
-        else ConnectionLog.add("Permiso de conexión denegado · $required")
+        else {
+            permissionDenied = true
+            ConnectionLog.add("Permiso de conexión denegado · $required")
+        }
     }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(Destination.CONNECT) }
     val grid = androidx.compose.runtime.key(state.device, state.filter) { rememberLazyGridState() }
+    val rows = remember(state.objects, state.filter.day) { groupByDay(state.objects, state.filter.day) }
+    val scope = rememberCoroutineScope()
+    var needsNetwork by rememberSaveable { mutableStateOf(false) }
+    val start: () -> Unit = {
+        if (state.settings.ssid.isBlank()) needsNetwork = true
+        else {
+            tab = Destination.CONNECT
+            permissionLauncher.launch(permissions)
+        }
+    }
+    val searching = tab == Destination.CONNECT && (state.status.connecting || state.openGalleryOnConnect)
+    LaunchedEffect(state.status, state.openGalleryOnConnect) {
+        if (state.status == ConnectionStatus.CONNECTED && viewModel.takeGalleryRequest()) {
+            tab = Destination.GALLERY
+        }
+    }
     LaunchedEffect(tab, state.status) {
-        if (tab != 1) viewModel.leaveGallery()
+        if (tab != Destination.GALLERY) viewModel.leaveGallery()
         else if (state.status == ConnectionStatus.CONNECTED) viewModel.loadObjects()
     }
+    val backToHome: () -> Unit = {
+        val leavingGallery = tab == Destination.GALLERY
+        if (leavingGallery) viewModel.leaveGallery()
+        tab = Destination.CONNECT
+        if (searching || (leavingGallery && state.status.connecting)) viewModel.disconnect()
+    }
+    BackHandler(enabled = searching || tab != Destination.CONNECT, onBack = backToHome)
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB3261E))) {
-        Scaffold(
-            bottomBar = {
-                NavigationBar {
-                    NavigationBarItem(tab == 0, { tab = 0 }, { androidx.compose.material3.Icon(Icons.Default.Home, null) }, label = { Text("Inicio") })
-                    NavigationBarItem(tab == 1, { tab = 1 }, { androidx.compose.material3.Icon(Icons.Default.PhotoLibrary, null) }, label = { Text("Cámara") })
-                    NavigationBarItem(tab == 2, { tab = 2 }, { androidx.compose.material3.Icon(Icons.Default.CloudDownload, null) }, label = { Text("Ajustes") })
+    MaterialTheme(colorScheme = ChirpColors) {
+        Surface(Modifier.fillMaxSize(), color = Panel, contentColor = Color.White) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Box(Modifier.weight(1f).fillMaxWidth().background(Night)) {
+                    when {
+                        searching -> CameraSearch(state, backToHome)
+                        tab == Destination.CONNECT -> ConnectionHome(state, start, viewModel::disconnect) { tab = it }
+                        tab == Destination.GALLERY -> GalleryScreen(
+                            state, grid, rows, backToHome, viewModel::setFilter, viewModel::loadThumbnail,
+                            viewModel::openPhoto, viewModel::toggleSelection,
+                            { viewModel.downloadSelected(context) }, { viewModel.loadObjects(more = true) })
+                        tab == Destination.GUIDE -> Column {
+                            BackHeader("Guía de conexión", "Volver al inicio") { tab = Destination.CONNECT }
+                            ConnectionGuide({ tab = Destination.SETTINGS }, start)
+                        }
+                        tab == Destination.SETTINGS -> SettingsScreen(state.settings, viewModel::updateSettings,
+                            viewModel::clearThumbnailCache, if (state.status == ConnectionStatus.CONNECTED) null else start)
+                        else -> Column {
+                            BackHeader("Actividad y diagnóstico", "Volver al inicio") { tab = Destination.CONNECT }
+                            DiagnosticsScreen(state)
+                        }
+                    }
                 }
+                if (!searching && tab != Destination.EVENTS) ChirpNavigation(tab) { tab = it }
             }
-        ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
-                when (tab) {
-                    0 -> HomeScreen(state, onConnect = { permissionLauncher.launch(permissions) }, onDisconnect = viewModel::disconnect, onGallery = { tab = 1 })
-                    1 -> GalleryScreen(state, grid, viewModel::setFilter, viewModel::loadThumbnail, viewModel::toggleSelection,
-                        { viewModel.downloadSelected(context) }, { viewModel.loadObjects(more = true) })
-                    else -> SettingsScreen(state.settings, viewModel::updateSettings, viewModel::clearThumbnailCache)
+        }
+        if (needsNetwork) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { needsNetwork = false },
+                title = { Text("Configura tu Nikon D5600") },
+                text = { Text("En la cámara, abre Configuración → Wi‑Fi → Establecer conexión Wi‑Fi. Introduce el nombre de red y la contraseña en Ajustes.") },
+                confirmButton = { Button(onClick = { needsNetwork = false; tab = Destination.SETTINGS }) { Text("Abrir ajustes") } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { needsNetwork = false }) { Text("Cancelar") } }
+            )
+        }
+        if (permissionDenied) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { permissionDenied = false },
+                title = { Text("Permiso de conexión") },
+                text = { Text(if (Build.VERSION.SDK_INT >= 33) "Permite el acceso a dispositivos cercanos para conectar la cámara."
+                    else "Android necesita el permiso de ubicación para conectar la red Wi‑Fi de la cámara.") },
+                confirmButton = { Button(onClick = {
+                    permissionDenied = false
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:${context.packageName}")))
+                }) { Text("Abrir permisos") } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { permissionDenied = false }) { Text("Cerrar") } }
+            )
+        }
+        val photo by viewModel.photo.collectAsStateWithLifecycle()
+        photo?.let { preview ->
+            PhotoViewer(
+                preview = preview,
+                gallery = state,
+                select = viewModel::openPhoto,
+                loadThumbnail = viewModel::loadThumbnail,
+                more = { viewModel.loadObjects(more = true) },
+                close = {
+                    viewModel.closePhoto()
+                    val index = rows.indexOfFirst { it.file?.handle == preview.item.handle }
+                    if (index >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                        scope.launch { grid.scrollToItem(index) }
+                    }
                 }
-            }
+            )
         }
     }
 }
 
 @Composable
-private fun HomeScreen(state: AppUiState, onConnect: () -> Unit, onDisconnect: () -> Unit, onGallery: () -> Unit) {
+private fun DiagnosticsScreen(state: AppUiState) {
     val log by ConnectionLog.lines.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Nikon Easy Transfer", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(statusTitle(state.status), style = MaterialTheme.typography.titleLarge)
@@ -156,14 +238,7 @@ private fun HomeScreen(state: AppUiState, onConnect: () -> Unit, onDisconnect: (
                 if (state.status in setOf(ConnectionStatus.SEARCHING_WIFI, ConnectionStatus.HANDSHAKING, ConnectionStatus.RECONNECTING)) CircularProgressIndicator(Modifier.size(28.dp))
             }
         }
-        val pending = state.status in setOf(ConnectionStatus.SEARCHING_WIFI, ConnectionStatus.HANDSHAKING, ConnectionStatus.RECONNECTING)
-        Button(
-            onClick = if (state.status == ConnectionStatus.CONNECTED || pending) onDisconnect else onConnect,
-            modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) { Text(if (pending) "Cancelar" else if (state.status == ConnectionStatus.CONNECTED) "Desconectar" else "Buscar y conectar") }
-        if (state.status == ConnectionStatus.CONNECTED) Button(onClick = onGallery, modifier = Modifier.fillMaxWidth()) { Text("Ver fotos en la cámara") }
-        Text("Enciende en la D5600: Configuración → Wi‑Fi → Establecer conexión Wi‑Fi.", style = MaterialTheme.typography.bodyMedium)
-        Text("Diagnóstico", style = MaterialTheme.typography.titleMedium)
+        Text("Registro de conexión", style = MaterialTheme.typography.titleMedium)
         val context = LocalContext.current
         var confirmClear by remember { androidx.compose.runtime.mutableStateOf(false) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -204,8 +279,11 @@ private fun statusTitle(status: ConnectionStatus) = when (status) {
 private fun GalleryScreen(
     state: AppUiState,
     grid: LazyGridState,
+    rows: List<GalleryEntry>,
+    back: () -> Unit,
     setFilter: (GalleryFilter) -> Unit,
     loadThumbnail: (CameraObject) -> Unit,
+    openPhoto: (CameraObject) -> Unit,
     toggleSelection: (UInt) -> Unit,
     download: () -> Unit,
     more: () -> Unit
@@ -218,20 +296,23 @@ private fun GalleryScreen(
         onDispose { view.keepScreenOn = previous }
     }
     val count = state.objects.size
-    if (connected && count > 0 && !state.isLoadingObjects && state.catalogError == null &&
+    if (connected && count > 0 && !state.blockLimited && !state.isLoadingObjects && state.catalogError == null &&
         state.scanned < state.total) {
-        LaunchedEffect(grid, count, state.scanned) {
+        LaunchedEffect(grid, rows.size, state.scanned) {
             snapshotFlow {
                 val info = grid.layoutInfo
-                info.totalItemsCount == count && (info.visibleItemsInfo.lastOrNull()?.index ?: -1) >= count - 6
+                info.totalItemsCount == rows.size && (info.visibleItemsInfo.lastOrNull()?.index ?: -1) >= rows.size - 6
             }.first { it }
             more()
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Fotos en cámara", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            IconButton(onClick = back) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Volver al inicio", Modifier.size(22.dp), tint = Sun)
+            }
+            Text(if (state.filter.kind == ObjectKind.VIDEO) "Vídeos en cámara" else "Fotos en cámara", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (state.selected.isNotEmpty() && connected) {
                 Button(onClick = download) { Text("Descargar (${state.selected.size})") }
             }
@@ -244,6 +325,9 @@ private fun GalleryScreen(
                 setFilter(state.filter.copy(stars = it))
             }
         }
+        GalleryDatePicker(state.filter.day, rows.firstOrNull()?.day, state.days) {
+            setFilter(state.filter.copy(day = it))
+        }
         if (!connected) {
             Text("${state.message} · $count en memoria", Modifier.padding(16.dp))
             return@Column
@@ -252,9 +336,15 @@ private fun GalleryScreen(
             val pending = state.loadingThumbnails.size
             val label = when {
                 state.isLoadingObjects -> {
-                    val action = if (state.filter.stars == null) "Cargando imágenes…" else "Consultando estrellas…"
+                    val action = when {
+                        state.filter.day != null && state.total == 0 -> "Localizando la fecha…"
+                        state.filter.stars != null -> "Consultando estrellas…"
+                        state.filter.kind == ObjectKind.VIDEO -> "Cargando vídeos…"
+                        else -> "Cargando imágenes…"
+                    }
                     if (state.total > 0) "$action ${state.scanned} de ${state.total} revisados" else action
                 }
+                state.blockLimited -> "${state.scanned} de ${state.total} revisados · Desliza hacia arriba para seguir"
                 pending > 0 -> "Cargando miniaturas… ($pending)"
                 else -> "Más recientes primero · $count archivos"
             }
@@ -263,6 +353,9 @@ private fun GalleryScreen(
             if (state.isLoadingObjects || pending > 0) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             } else Spacer(Modifier.height(4.dp))
+            if (state.days.sequential && state.scanned < state.total) {
+                Text("Fechas sin ordenar · búsqueda por bloques", style = MaterialTheme.typography.bodySmall)
+            }
             if (state.unreadable > 0) {
                 Text("Sin datos de estrellas en ${state.unreadable} archivos", style = MaterialTheme.typography.bodySmall)
             }
@@ -271,11 +364,14 @@ private fun GalleryScreen(
                 androidx.compose.material3.TextButton(onClick = more) { Text("Reintentar lectura") }
             }
         }
+        val content = Modifier.fillMaxSize().nextBlockGesture(
+            state.blockLimited && !state.isLoadingObjects && state.catalogError == null, grid, count == 0, more)
         if (count == 0) {
-            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            Box(content.padding(16.dp), contentAlignment = Alignment.Center) {
                 if (state.isLoadingObjects) CircularProgressIndicator()
                 else if (state.catalogError == null) {
-                    Text(if (state.unreadable > 0) "No se encontraron coincidencias entre las calificaciones disponibles."
+                    Text(if (state.blockLimited) "Este bloque no tiene coincidencias. Desliza hacia arriba para buscar más."
+                        else if (state.unreadable > 0) "No se encontraron coincidencias entre las calificaciones disponibles."
                         else "No hay archivos con estos filtros.")
                 }
             }
@@ -283,12 +379,25 @@ private fun GalleryScreen(
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(140.dp),
                 state = grid,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)
+                modifier = content.padding(horizontal = 8.dp)
             ) {
-                items(state.objects, key = { it.handle.toLong() }) { item ->
+                items(rows, key = { it.key },
+                    span = { GridItemSpan(if (it.file == null) maxLineSpan else 1) }) { entry ->
+                    val item = entry.file
+                    if (item == null) {
+                        Row(Modifier.fillMaxWidth().clickable(enabled = entry.day != null) {
+                            setFilter(state.filter.copy(day = entry.day))
+                        }.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(entry.day?.dayLabel() ?: "Sin fecha", color = Sun, style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.width(14.dp))
+                            androidx.compose.material3.HorizontalDivider(Modifier.weight(1f), color = Hairline)
+                        }
+                        return@items
+                    }
                     LaunchedEffect(item.handle, state.isLoadingObjects) { loadThumbnail(item) }
                     ObjectCard(item, state.thumbnails[item.handle], item.handle in state.selected,
-                        item.handle in state.loadingThumbnails, state.filter.stars ?: state.ratings[item.handle]) {
+                        item.handle in state.loadingThumbnails, state.filter.stars ?: state.ratings[item.handle],
+                        open = { if (item.kind == ObjectKind.VIDEO) toggleSelection(item.handle) else openPhoto(item) }) {
                         toggleSelection(item.handle)
                     }
                 }
@@ -326,22 +435,23 @@ private fun <T> GalleryMenu(label: String, selected: T, choices: Map<T, String>,
     }
 }
 
+internal fun decodeThumbnail(bytes: ByteArray?): androidx.compose.ui.graphics.ImageBitmap? {
+    if (bytes == null) return null
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    options.inJustDecodeBounds = false
+    options.inSampleSize = 1
+    val edge = maxOf(options.outWidth, options.outHeight)
+    while (edge / options.inSampleSize > 512) options.inSampleSize *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+}
+
 @Composable
-private fun ObjectCard(item: CameraObject, thumbnail: ByteArray?, selected: Boolean, loading: Boolean, stars: Int?, onClick: () -> Unit) {
-    Card(Modifier.padding(5.dp).clickable(onClick = onClick)) {
+private fun ObjectCard(item: CameraObject, thumbnail: ByteArray?, selected: Boolean, loading: Boolean, stars: Int?,
+                       open: () -> Unit, select: () -> Unit) {
+    Card(Modifier.padding(5.dp).clickable(onClick = open)) {
         Box(Modifier.fillMaxWidth().height(120.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            remember(thumbnail) {
-                thumbnail?.let { bytes ->
-                    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                    options.inJustDecodeBounds = false
-                    val edge = maxOf(options.outWidth, options.outHeight)
-                    while (edge / options.inSampleSize.coerceAtLeast(1) > 512) {
-                        options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
-                    }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-                }
-            }?.let {
+            remember(thumbnail) { decodeThumbnail(thumbnail) }?.let {
                 Image(it, item.fileName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             if (loading && thumbnail == null) {
@@ -351,9 +461,9 @@ private fun ObjectCard(item: CameraObject, thumbnail: ByteArray?, selected: Bool
                 Text(if (stars < 0) "Rechazada" else "★".repeat(stars),
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
                         .background(Color(0xCC17151A), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
-                    color = Color(0xFFFFD166), style = MaterialTheme.typography.labelMedium)
+                    color = Sun, style = MaterialTheme.typography.labelMedium)
             }
-            Checkbox(selected, onCheckedChange = { onClick() }, modifier = Modifier.align(Alignment.TopEnd))
+            Checkbox(selected, onCheckedChange = { select() }, modifier = Modifier.align(Alignment.TopEnd))
         }
         Column(Modifier.padding(8.dp)) {
             Text(item.fileName, maxLines = 1, style = MaterialTheme.typography.labelLarge)
@@ -368,11 +478,14 @@ private fun ObjectCard(item: CameraObject, thumbnail: ByteArray?, selected: Bool
 }
 
 @Composable
-private fun SettingsScreen(settings: CameraSettings, onChange: (CameraSettings) -> Unit, clearCache: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun SettingsScreen(settings: CameraSettings, onChange: (CameraSettings) -> Unit, clearCache: () -> Unit, connect: (() -> Unit)?) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Conexión y ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         OutlinedTextField(settings.ssid, { onChange(settings.copy(ssid = it)) }, label = { Text("Nombre de red (SSID)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(settings.password, { onChange(settings.copy(password = it)) }, label = { Text("Contraseña Wi‑Fi") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+        if (connect != null) Button(onClick = connect, enabled = settings.ssid.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text("Conectar a la cámara")
+        }
         Text("Carpeta de destino")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = { onChange(settings.copy(destination = "Pictures")) }, enabled = settings.destination != "Pictures") { Text("Pictures") }

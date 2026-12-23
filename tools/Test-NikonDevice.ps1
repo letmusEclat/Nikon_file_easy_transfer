@@ -1,7 +1,7 @@
 param(
     [string]$Adb = (Join-Path $PSScriptRoot '..\.gradle\sdk\platform-tools\adb.exe'),
     [string]$Serial,
-    [ValidateSet("production", "gallery")][string]$Mode = "production"
+    [ValidateSet("production", "gallery", "viewer", "navigation")][string]$Mode = "production"
 )
 
 # Only results from this invocation count. Never replay a previous success.
@@ -23,7 +23,11 @@ $results = @(& $Adb @target shell am instrument -w -e mode $Mode $runner | ForEa
 })
 if ($LASTEXITCODE -ne 0) { throw 'ADB se interrumpio. Resultado inconcluso.' }
 if ($results -match 'FALLO|INSTRUMENTATION_FAILED|Process crashed') { exit 1 }
-$passed = if ($Mode -eq "gallery") {
+$passed = if ($Mode -eq "viewer") {
+    ($results -match 'Avance en visor confirmado') -and ($results -match 'Regreso a la primera foto en alta calidad confirmado')
+} elseif ($Mode -eq "navigation") {
+    ($results -match 'Galer.a autom.tica confirmada') -and ($results -match 'Flecha de regreso confirmada') -and ($results -match 'Regreso de Android confirmado')
+} elseif ($Mode -eq "gallery") {
     ($results -match 'fechas en orden descendente') -and ($results -match 'Misma sesi.*activa tras 45 s')
 } else {
     ($results -match 'verificado por longitud') -and ($results -match 'activa despu')

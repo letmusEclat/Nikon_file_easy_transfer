@@ -1,8 +1,12 @@
 <resources>
-    <style name="Theme.NikonEasyTransfer" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.NikonEasyTransfer" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#FFF8F6</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">#121212</item>
+        <item name="android:statusBarColor">#1F1F1E</item>
+        <item name="android:navigationBarColor">#1F1F1E</item>
+        <item name="android:colorAccent">#F6E04D</item>
     </style>
 </resources>
 

@@ -1,13 +1,22 @@
 package com.nikoneasy.ptpip
 
-data class GalleryFilter(val kind: ObjectKind? = ObjectKind.JPEG, val stars: Int? = null)
+import java.time.LocalDate
+
+data class GalleryFilter(
+    val kind: ObjectKind? = ObjectKind.JPEG,
+    val stars: Int? = null,
+    val day: LocalDate? = null
+)
 
 /** Owned by the gallery on the main dispatcher. A failed read never advances the cursor. */
-class Catalog {
+class Catalog(private val day: LocalDate? = null) {
     private var index: Map<UInt, List<UInt>>? = null
     private var handles = emptyList<UInt>()
     private val samples = mutableMapOf<UInt, CameraObject?>()
-    private var oriented = false
+    private var prepared = false
+    private var blockEnd = 0
+    var navigation = DayNavigation()
+        private set
     private var target = 0
     private val newestFirst = compareByDescending<CameraObject> { it.capturedAt }
         .thenByDescending { it.handle }
@@ -16,14 +25,17 @@ class Catalog {
     var items = emptyList<CameraObject>()
         private set
     val total get() = handles.size
-    val pending get() = scanned < total && items.size < target
+    val pending get() = scanned < blockEnd && items.size < target
+    val blockLimited get() = scanned < total && scanned == blockEnd && items.size < target
 
     fun refresh(snapshot: Map<UInt, List<UInt>>): Boolean {
         if (snapshot == index) return false
         index = snapshot
         handles = snapshot.values.flatten().distinct()
         samples.clear()
-        oriented = false
+        prepared = false
+        blockEnd = 0
+        navigation = DayNavigation()
         scanned = 0
         items = emptyList()
         target = 0
@@ -37,25 +49,48 @@ class Catalog {
         null // Deleted between GetObjectHandles and GetObjectInfo.
     }
 
-    // A PTP handle is an identifier, not a timestamp. Compare the ends of the
-    // card's index and reuse those reads when we reach them, including folders.
-    private suspend fun orient(fetch: suspend (UInt) -> CameraObject, active: () -> Boolean) {
-        if (total > PAGE_SIZE) {
-            suspend fun sample(ids: List<UInt>): String? {
-                for (id in ids.take(16)) {
+    suspend fun prepare(fetch: suspend (UInt) -> CameraObject, active: () -> Boolean = { true }) {
+        if (prepared) return
+        suspend fun sample(id: UInt): CameraObject? {
+            if (!active()) return null
+            if (id !in samples) samples[id] = read(id, fetch)
+            return samples[id]
+        }
+        if (total <= PAGE_SIZE && day != null) {
+            val dates = handles.associateWith { sample(it)?.captureDay }
+            if (!active()) return
+            val valid = dates.values.filterNotNull()
+            navigation = DayNavigation(valid.filter { it < day }.maxOrNull(), valid.filter { it > day }.minOrNull())
+            handles = handles.filter { dates[it] == day }
+        } else if (total > PAGE_SIZE) {
+            // Handles have no time semantics. Determine card order from actual capture timestamps.
+            suspend fun endpoint(ids: List<UInt>): Pair<Int, String>? {
+                for ((i, id) in ids.take(16).withIndex()) {
                     if (!active()) return null
-                    if (id !in samples) samples[id] = read(id, fetch)
-                    val date = samples[id]?.capturedAt
-                    if (!date.isNullOrBlank()) return date
+                    val date = sample(id)?.capturedAt
+                    if (!date.isNullOrBlank()) return i to date
                 }
                 return null
             }
-            val first = sample(handles)
-            val last = sample(handles.asReversed())
+            val first = endpoint(handles)
+            val last = endpoint(handles.asReversed())
             if (!active()) return
-            if (first == null || last == null || first <= last) handles = handles.asReversed()
+            val reverse = first == null || last == null || first.second <= last.second
+            val ordered = if (reverse) handles.asReversed() else handles
+            if (day == null) {
+                handles = ordered
+            } else {
+                val left = (if (reverse) last else first)?.first ?: 0
+                val right = total - ((if (reverse) first else last)?.first ?: 0)
+                val slice = if (left < right && index?.size == 1) {
+                    locateDay(right - left, day) { sample(ordered[left + it])?.captureDay }
+                } else null
+                if (!active()) return
+                navigation = slice?.navigation ?: DayNavigation(sequential = true)
+                handles = if (slice == null) ordered else ordered.subList(left + slice.from, left + slice.until)
+            }
         }
-        oriented = true
+        prepared = true
     }
 
     suspend fun page(
@@ -65,13 +100,17 @@ class Catalog {
         progress: (Int) -> Unit = {},
         publish: (List<CameraObject>) -> Unit
     ) {
-        if (!pending) target = minOf(total, items.size + PAGE_SIZE)
-        if (!oriented) orient(fetch, active)
+        prepare(fetch, active)
+        if (!active()) return
+        if (!pending) {
+            target = minOf(total, items.size + PAGE_SIZE)
+            blockEnd = minOf(total, scanned + MAX_EXAMINED)
+        }
         while (pending && active()) {
             val id = handles[scanned]
             val item = if (id in samples) samples[id] else read(id, fetch)
             if (!active()) return
-            val include = item != null && matches(item)
+            val include = item != null && (day == null || item.captureDay == day) && matches(item)
             samples.remove(id)
             scanned++
             if (item != null && include) {
@@ -83,5 +122,8 @@ class Catalog {
         }
     }
 
-    private companion object { const val PAGE_SIZE = 30 }
+    private companion object {
+        const val PAGE_SIZE = 30
+        const val MAX_EXAMINED = 60
+    }
 }

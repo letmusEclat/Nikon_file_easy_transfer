@@ -1,5 +1,18 @@
 # Pruebas con cámara física
 
+## Navegación y pérdida de sesión del 23 de diciembre de 2026
+
+Motorola Edge 40, Android 13 y Nikon D5600. Se compararon los eventos de la actividad Android con el registro PTP de la app. Horas locales del teléfono en Bogotá.
+
+| Versión | Último mantenimiento correcto | Android ejecutó onStop | Cierre del canal de eventos | Desde el último mantenimiento |
+|---|---|---|---|---|
+| 0.1.11 | 11:08:29.354 | 11:08:34.075 | 11:08:59.319 | 29,965 s |
+| 0.1.12 | 11:14:07.637 | 11:14:08.063 | 11:14:37.724 | 30,087 s |
+
+En la 0.1.11 se estableció la sesión PTP a las 11:07:29.040. A continuación solo hubo consultas de mantenimiento. En la 0.1.12 se observó la galería abierta y se leyeron 30 de 2.879 entradas. Con una fecha seleccionada se mostraron 60 de 327 entradas. Se comprobó por ADB que la flecha volvía al inicio, que **Ver fotos en la cámara** volvía a abrir la galería y que Atrás de Android dejaba el inicio conectado. La cámara continuó respondiendo hasta las 11:14:07. No se observó directamente el primer cambio del radar a la galería.
+
+En ambas versiones, `MainActivity.onStop` desactiva `appVisible`. En ese estado `CameraSession` omite las consultas de mantenimiento. Tras unos 30 segundos sin respuesta PTP se registró `EOFException`, seguida de la pérdida de Wi-Fi. En la 0.1.12 Android notificó que la nueva solicitud de red no estaba disponible. El registro permite distinguir este corte de una acción de volver dentro de la propia app.
+
 ## Pruebas de la 0.1.4 del 22 de diciembre de 2026
 
 Motorola Edge 40, Android 13, Nikon Easy Transfer 0.1.4 y Nikon D5600. Horas del teléfono en Bogotá. Las observaciones proceden de ADB, del registro de Android y de la salida de la instrumentación.
@@ -50,6 +63,30 @@ Se observó la app directamente por ADB en el Motorola Edge 40, con la D5600 con
 
 La app mantuvo la sesión y cargó dos páginas adicionales sin pulsar botones. Las fechas visibles en la cuadrícula estaban en orden descendente en las tres observaciones (6, 8 y 8 fechas, respectivamente). Esta comprobación cubre la galería en primer plano y la tarjeta probada. No comprueba el orden de los 6.024 objetos, ni el funcionamiento con la pantalla bloqueada.
 
+## Galería de la 0.1.7
+
+El 22 de diciembre a las 17:58:08, la D5600 anunció lectura parcial de archivos y no anunció lectura directa de propiedades MTP. En el Motorola se comprobó el inicio en JPEG, el indicador «Cargando imágenes… 12 de 2879 revisados» y la recepción de rangos de metadatos de 4.096 y 13.308 bytes. Los filtros de tipo y estrellas aparecen en la pantalla. Para validar la exactitud de las estrellas hay que contrastar al menos una imagen calificada en la cámara con la misma imagen en la galería.
+
+## Comprobación del visor de la 0.1.8
+
+1. Abre la galería, desplázate hasta una foto y toca el centro de la imagen. Debe aparecer la miniatura a pantalla completa y el progreso de la lectura.
+2. Espera a que desaparezca el progreso. En el diagnóstico, una entrada «Visor» incluye el tipo y las dimensiones decodificadas. Comprueba el encuadre y la orientación.
+3. Amplía con doble toque y prueba el zoom con dos dedos. Arrastra la foto ampliada y toca dos veces para volver a ajustarla a la pantalla.
+4. Cierra el visor y comprueba que la cuadrícula sigue en el mismo lugar sin añadir la foto a la selección. Marca la casilla de la esquina para seleccionarla.
+5. Repite con un NEF que tenga un JPEG incrustado. Prueba también cerrar el visor mientras carga y abrir otra foto para verificar que la lectura anterior no sustituye a la nueva.
+
+## Gestos del visor en la 0.1.9
+
+Para la comprobación automática con la D5600, ejecuta `.\tools\Test-NikonDevice.ps1 -Mode viewer` siguiendo los pasos de instalación de la sección siguiente. La prueba necesita al menos dos JPEG en la cámara. Abre el primero, espera la imagen de alta calidad, desliza hacia la siguiente y regresa a la anterior. Comprueba el identificador de cada foto y exige que la primera vuelva a cargar en alta calidad en la misma sesión.
+
+Para comprobar también el zoom, los filtros y la continuidad de la galería, sigue estos pasos en la app.
+
+1. Abre una foto intermedia del filtro actual. Desliza hacia la izquierda y después hacia la derecha. Verifica que el contador avanza y vuelve al mismo número, y que coincide el nombre de la foto inicial.
+2. Amplía la imagen con doble toque y arrástrala. El contador debe permanecer en la misma foto. Vuelve al encuadre completo y cambia de foto. Repite con dos dedos.
+3. Pasa rápidamente varias fotos durante la lectura en alta calidad. Verifica que la imagen final y su nombre corresponden a la última posición.
+4. Navega más allá de las primeras 30 fotos. Comprueba que se cargan más resultados del filtro actual y que, al cerrar el visor, la última foto queda visible en la cuadrícula.
+5. Repite con el filtro Todos para comprobar que el visor omite vídeos y con una sola foto disponible para comprobar los límites.
+
 ## Ejecución en Windows
 
 Se requiere la app debug instalada, configurada y firmada con la misma clave de depuración que el APK de pruebas. La prueba reinicia el proceso de la app. Ejecutarla sin descargas activas, con el teléfono desbloqueado y la red de la Nikon encendida. Aceptar el diálogo Wi-Fi de Android si aparece. Reactivar la red de la cámara antes de cada intento.
@@ -65,6 +102,18 @@ Para probar la galería, ejecutar `.\tools\Test-NikonDevice.ps1 -Mode gallery`. 
 
 Para varios teléfonos, seleccionar el mismo dispositivo con `-s` en ADB y `-Serial` en el script.
 
+Con la cámara encendida y los permisos concedidos, ejecuta `.\tools\Test-NikonDevice.ps1 -Mode navigation` para comprobar la navegación. La prueba pulsa **Conectar a la cámara**, espera que la galería se abra sola y vuelve al inicio con la flecha. Luego entra otra vez y pulsa Atrás de Android. Verifica que el inicio siga visible y que ambas acciones conserven la misma sesión PTP. Al finalizar cierra la conexión de prueba.
+
+Para comprobar la cancelación manual, inicia una búsqueda, pulsa **Cancelar y volver** mientras aparece el radar y comprueba que regresa al inicio. Repite con la flecha y con el gesto Atrás. Si el diálogo del sistema está abierto, ciérralo primero. En el intento siguiente verifica que la búsqueda se inicia aunque el anterior se acabe de cancelar.
+
 La prueba predeterminada recorre la primera página de hasta 30 archivos compatibles, omite carpetas y solicita una miniatura y el primer JPEG o NEF de hasta 64 MiB. Cuenta los bytes recibidos y vuelve a consultar los metadatos en la misma sesión. El mensaje «Fin de la prueba · cierre solicitado» indica una desconexión intencionada. La instrumentación descarta los bytes, deja la tarjeta intacta y no comprueba el contenido byte por byte. La interfaz y la publicación con MediaStore requieren una prueba aparte.
 
 El script solo acepta resultados de la ejecución actual. Devuelve 0 si se confirma la D5600, la longitud y la consulta posterior, 1 si falla y 2 si la salida es insuficiente.
+
+## Comprobar la búsqueda por formato y día
+
+1. Conecta la D5600, abre **Cámara** y elige **Formato → Vídeo**. Mantén **Todas las fechas** y todas las estrellas. Espera a que termine la primera consulta sin desplazar la cuadrícula.
+2. En **Actividad y diagnóstico**, busca las líneas **Índice PTP**, **Índice · VIDEO** y **Catálogo** de ese intento. Anota la cantidad de identificadores, los candidatos revisados y las consultas de metadatos. Estas últimas cuentan lecturas nuevas de información de archivo. No incluyen la lista de identificadores, las miniaturas ni las estrellas.
+3. Vuelve a **Cámara** y toca una fecha que tenga vídeos. Comprueba que todos los resultados sean de ese día. Usa las flechas para recorrer las fechas de la tarjeta y la ✕ para volver a la lista. Si la tarjeta no tiene vídeos, prueba la navegación con JPEG.
+4. Elige un día sin archivos entre dos eventos. Si la app encontró ambos límites, comprueba que las flechas lleven a los eventos vecinos. Si muestra búsqueda por bloques, espera a que termine un bloque y desliza hacia arriba para continuar. Cada bloque revisa como máximo 60 candidatos adicionales a las consultas de orientación y fecha.
+5. Repite una fecha ya consultada en la misma sesión y compara las lecturas de metadatos. Las entradas que siguen en memoria se reutilizan. Si ADB pierde la conexión al cambiar de red, copia el informe desde **Actividad y diagnóstico** al terminar.

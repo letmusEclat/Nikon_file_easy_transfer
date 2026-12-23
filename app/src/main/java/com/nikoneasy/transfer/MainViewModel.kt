@@ -1,6 +1,7 @@
 package com.nikoneasy.transfer
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -8,6 +9,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nikoneasy.ptpip.CameraObject
 import com.nikoneasy.ptpip.Catalog
+import com.nikoneasy.ptpip.DayNavigation
+import com.nikoneasy.ptpip.CameraEvent
 import com.nikoneasy.ptpip.GalleryFilter
 import com.nikoneasy.ptpip.ObjectKind
 import com.nikoneasy.ptpip.DeviceSummary
@@ -19,12 +22,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+data class PhotoPreview(
+    val id: Long,
+    val item: CameraObject,
+    val progress: Int = 0,
+    val image: Bitmap? = null,
+    val error: String? = null
+)
+
 data class AppUiState(
     val status: ConnectionStatus = ConnectionStatus.IDLE,
+    val openGalleryOnConnect: Boolean = false,
     val message: String = "Configura la red Wi-Fi de tu cámara",
     val settings: CameraSettings = CameraSettings(),
     val device: DeviceSummary? = null,
@@ -32,6 +43,8 @@ data class AppUiState(
     val thumbnails: Map<UInt, ByteArray> = emptyMap(),
     val selected: Set<UInt> = emptySet(),
     val filter: GalleryFilter = GalleryFilter(),
+    val days: DayNavigation = DayNavigation(),
+    val blockLimited: Boolean = false,
     val ratings: Map<UInt, Int?> = emptyMap(),
     val unreadable: Int = 0,
     val loadingThumbnails: Set<UInt> = emptySet(),
@@ -46,9 +59,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsStore = SettingsStore(application)
     private val mutableState = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = mutableState.asStateFlow()
+    private val currentPhoto = MutableStateFlow<PhotoPreview?>(null)
+    val photo = currentPhoto.asStateFlow()
+    private var previewId = 0L
     private val session = container.session
     private var catalog = Catalog()
     private val metadata = mutableMapOf<UInt, CameraObject>()
+    private val indexes = mutableMapOf<ObjectKind?, Map<UInt, List<UInt>>>()
     private var indexed = false
     private var requested = false
     private var pageJob: Job? = null
@@ -56,15 +73,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var generation = -1L
 
     private fun stopReads() {
+        currentPhoto.update { preview ->
+            if (preview?.image == null) preview?.copy(error = "Se interrumpió la conexión") else preview
+        }
         pageJob?.cancel()
         thumbnails.values.toList().forEach { it.cancel() }
         thumbnails.clear()
         metadata.clear()
+        indexes.clear()
         indexed = false
         mutableState.update { it.copy(isLoadingObjects = false, loadingThumbnails = emptySet(), ratings = emptyMap()) }
     }
 
     init {
+        viewModelScope.launch {
+            container.client.events.collect { if (it is CameraEvent.ObjectAdded) indexes.clear() }
+        }
         viewModelScope.launch {
             settingsStore.settings.collect { value ->
                 session.updatePolicy(value)
@@ -77,7 +101,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (changed) stopReads()
                 generation = link.generation
                 if (link.device != state.value.device) resetCatalog()
-                mutableState.update { it.copy(status = link.status, message = link.message, device = link.device) }
+                mutableState.update {
+                    it.copy(status = link.status, message = link.message, device = link.device,
+                        openGalleryOnConnect = it.openGalleryOnConnect &&
+                            (link.status.connecting || link.status == ConnectionStatus.CONNECTED))
+                }
                 if (link.status == ConnectionStatus.CONNECTED && requested) loadObjects()
             }
         }
@@ -89,39 +117,82 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun connect() {
-        viewModelScope.launch { session.connect(settingsStore.settings.first()) }
+        // The settings shown in the UI are already loaded. A late DataStore result
+        // must not start a new connection after the user has pressed Back.
+        val settings = state.value.settings
+        mutableState.update { it.copy(openGalleryOnConnect = true) }
+        session.connect(settings.copy(ssid = settings.ssid.trim()))
+    }
+
+    fun takeGalleryRequest(): Boolean {
+        if (!state.value.openGalleryOnConnect || session.state.value.status != ConnectionStatus.CONNECTED) return false
+        mutableState.update { it.copy(openGalleryOnConnect = false) }
+        ConnectionLog.add("Conexión lista · abriendo galería")
+        return true
     }
 
     fun disconnect() {
+        mutableState.update { it.copy(openGalleryOnConnect = false) }
+        closePhoto()
         requested = false
         session.disconnect()
     }
 
     private fun resetCatalog() {
-        catalog = Catalog()
+        catalog = Catalog(state.value.filter.day)
         indexed = false
         clearItems()
     }
 
     private fun clearItems() = mutableState.update {
-        it.copy(objects = emptyList(), selected = emptySet(), unreadable = 0, thumbnails = emptyMap(), total = 0, scanned = 0, catalogError = null)
+        it.copy(objects = emptyList(), selected = emptySet(), unreadable = 0, thumbnails = emptyMap(),
+            days = DayNavigation(), blockLimited = false, total = 0, scanned = 0, catalogError = null)
     }
 
     fun setFilter(value: GalleryFilter) {
         if (state.value.filter == value) return
         // Let any PTP command already on the wire finish. Cancelling it closes the session.
-        catalog = Catalog()
+        catalog = Catalog(value.day)
         indexed = false
         pageJob = null
         mutableState.update {
             it.copy(filter = value, objects = emptyList(), selected = emptySet(), total = 0, scanned = 0,
-                unreadable = 0, catalogError = null, isLoadingObjects = false)
+                days = DayNavigation(), blockLimited = false, unreadable = 0, catalogError = null, isLoadingObjects = false)
         }
         loadObjects()
     }
 
     fun leaveGallery() {
         requested = false
+    }
+
+    fun closePhoto() {
+        currentPhoto.value = null
+    }
+
+    fun openPhoto(item: CameraObject) {
+        if (item.kind == ObjectKind.VIDEO || session.state.value.status != ConnectionStatus.CONNECTED) return
+        val id = ++previewId
+        val link = session.state.value
+        currentPhoto.value = PhotoPreview(id, item)
+        fun current() = currentPhoto.value?.id == id && session.state.value.generation == link.generation
+        viewModelScope.launch {
+            try {
+                val image = container.previews.read(container.client, item, ::current) { progress ->
+                    currentPhoto.update { if (it?.id == id) it.copy(progress = progress) else it }
+                } ?: return@launch
+                if (current()) {
+                    currentPhoto.value = PhotoPreview(id, item, progress = 100, image = image)
+                    ConnectionLog.add("Visor · ${item.kind} · ${image.width} × ${image.height}")
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ConnectionLog.failure("Visor · ${item.kind}", e)
+                if (current()) currentPhoto.value = PhotoPreview(id, item, error = "No se pudo abrir la imagen en alta calidad")
+                if (e.isSessionFailure && !container.client.hasEventChannel) session.recover(link.generation)
+            }
+        }
     }
 
     fun loadObjects(more: Boolean = false) {
@@ -135,31 +206,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val client = container.client
         fun current() = generation == active && catalog === page
         pageJob = viewModelScope.launch {
-            mutableState.update { it.copy(isLoadingObjects = true, catalogError = null) }
+            var queries = 0
+            suspend fun fetch(id: UInt): CameraObject = metadata[id] ?: client.metadata(id).also {
+                queries++
+                if (generation == active) metadata[id] = it
+            }
+            mutableState.update { it.copy(isLoadingObjects = true, catalogError = null, blockLimited = false) }
             try {
                 if (filter.stars != null && !client.canReadRatings) {
                     mutableState.update { it.copy(catalogError = "La cámara no ofrece lectura de estrellas por Wi-Fi") }
                     return@launch
                 }
                 if (!indexed) {
-                    val snapshot = client.storageIds().associateWith {
+                    val snapshot = indexes[filter.kind] ?: client.storageIds().associateWith {
                         if (!current()) return@launch
-                        client.handles(it, jpegOnly = filter.kind == ObjectKind.JPEG)
+                        client.handles(it, filter.kind)
                     }
                     if (!current()) return@launch
+                    indexes[filter.kind] = snapshot
                     if (page.refresh(snapshot)) {
                         mutableState.update { it.copy(objects = emptyList(), selected = emptySet(), unreadable = 0) }
                     }
+                    page.prepare(::fetch) { current() && requested }
+                    if (!current() || !requested) return@launch
                     indexed = true
-                    ConnectionLog.add("Índice · ${page.total} objetos · ${filter.kind ?: "todos"} · estrellas=${filter.stars ?: "todas"}")
-                    mutableState.update { it.copy(total = page.total, scanned = page.scanned) }
+                    ConnectionLog.add("Índice · ${filter.kind ?: "todos"} · ${snapshot.values.sumOf { it.size }} identificadores · ${page.total} candidatos · fecha=${filter.day != null} · bloques=${page.navigation.sequential}")
+                    mutableState.update { it.copy(total = page.total, scanned = page.scanned, days = page.navigation) }
                 }
                 if (more || page.pending || page.items.isEmpty()) {
                     var unknown = state.value.unreadable
                     page.page(
-                        fetch = { id ->
-                            metadata[id] ?: client.metadata(id).also { if (generation == active) metadata[id] = it }
-                        },
+                        fetch = ::fetch,
                         active = { current() && requested },
                         matches = { item ->
                             if (filter.kind != null && item.kind != filter.kind) false
@@ -180,7 +257,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     if (!current()) return@launch
                     mutableState.update { it.copy(unreadable = unknown) }
-                    ConnectionLog.add("Catálogo · ${page.items.size} archivos · revisados ${page.scanned}/${page.total} · sin lectura=$unknown")
+                    ConnectionLog.add("Catálogo · ${page.items.size} archivos · revisados ${page.scanned}/${page.total} · consultas de metadatos=$queries · sin lectura=$unknown")
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -190,7 +267,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (isActive && e.isSessionFailure) session.recover(active)
             } finally {
                 if (current()) mutableState.update {
-                    it.copy(objects = page.items, scanned = page.scanned, isLoadingObjects = false)
+                    it.copy(objects = page.items, scanned = page.scanned, blockLimited = page.blockLimited, isLoadingObjects = false)
                 }
             }
         }
