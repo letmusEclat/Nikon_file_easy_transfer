@@ -87,6 +87,10 @@ Para comprobar también el zoom, los filtros y la continuidad de la galería, si
 4. Navega más allá de las primeras 30 fotos. Comprueba que se cargan más resultados del filtro actual y que, al cerrar el visor, la última foto queda visible en la cuadrícula.
 5. Repite con el filtro Todos para comprobar que el visor omite vídeos y con una sola foto disponible para comprobar los límites.
 
+## Prueba de las vistas en 0.1.16
+
+Con el APK de la aplicación y el de instrumentación instalados, deja el teléfono desbloqueado y desactiva **Conectar al abrir la app**. Ejecuta `.\tools\Test-NikonDevice.ps1 -Mode screens` con la Nikon desconectada. La prueba comprueba las cuatro pestañas, la galería sin conexión y la pantalla de descargas. Con **Ajustes → Mascota** activo, comprueba que la ardilla olvidadiza aparece en Galería sin conexión y la ardilla dormida en Descargas si está vacía. Verifica la descripción y las proporciones de cada imagen. Cuando Android permite animaciones, compara en memoria varios fotogramas del área de la ardilla y exige que cambie la imagen y que el GIF esté en bucle. No guarda capturas ni inicia envíos o descargas. Los modos `navigation`, `gallery` y `viewer` usan la cámara física.
+
 ## Ejecución en Windows
 
 Se requiere la app debug instalada, configurada y firmada con la misma clave de depuración que el APK de pruebas. La prueba reinicia el proceso de la app. Ejecutarla sin descargas activas, con el teléfono desbloqueado y la red de la Nikon encendida. Aceptar el diálogo Wi-Fi de Android si aparece. Reactivar la red de la cámara antes de cada intento.

@@ -1,7 +1,7 @@
 param(
     [string]$Adb = (Join-Path $PSScriptRoot '..\.gradle\sdk\platform-tools\adb.exe'),
     [string]$Serial,
-    [ValidateSet("production", "gallery", "viewer", "navigation")][string]$Mode = "production"
+    [ValidateSet("production", "gallery", "viewer", "navigation", "screens")][string]$Mode = "production"
 )
 
 # Only results from this invocation count. Never replay a previous success.
@@ -23,7 +23,9 @@ $results = @(& $Adb @target shell am instrument -w -e mode $Mode $runner | ForEa
 })
 if ($LASTEXITCODE -ne 0) { throw 'ADB se interrumpio. Resultado inconcluso.' }
 if ($results -match 'FALLO|INSTRUMENTATION_FAILED|Process crashed') { exit 1 }
-$passed = if ($Mode -eq "viewer") {
+$passed = if ($Mode -eq "screens") {
+    ($results -match 'Galer.a sin conexi.n confirmada') -and ($results -match 'Descargas locales confirmadas') -and ($results -match 'Ajustes e inicio confirmados')
+} elseif ($Mode -eq "viewer") {
     ($results -match 'Avance en visor confirmado') -and ($results -match 'Regreso a la primera foto en alta calidad confirmado')
 } elseif ($Mode -eq "navigation") {
     ($results -match 'Galer.a autom.tica confirmada') -and ($results -match 'Flecha de regreso confirmada') -and ($results -match 'Regreso de Android confirmado')
@@ -32,7 +34,7 @@ $passed = if ($Mode -eq "viewer") {
 } else {
     ($results -match 'verificado por longitud') -and ($results -match 'activa despu')
 }
-if (!($results -match 'D5600 confirmada') -or !$passed -or !($results -match '^HW .*ms OK\s*$')) {
+if (($Mode -ne 'screens' -and !($results -match 'D5600 confirmada')) -or !$passed -or !($results -match '^HW .*ms OK\s*$')) {
     Write-Host 'Prueba inconclusa. Faltan resultados del dispositivo.'
     exit 2
 }

@@ -52,16 +52,15 @@ internal fun GalleryDatePicker(
     selected: LocalDate?, recent: LocalDate?, days: DayNavigation, change: (LocalDate?) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth()) {
         TextButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
             Icon(Icons.Filled.CalendarMonth, null, Modifier.size(20.dp))
             Spacer(Modifier.width(7.dp))
             Text(selected?.dayLabel() ?: "Todas las fechas")
         }
-        Spacer(Modifier.weight(1f))
         if (selected == null) {
             if (recent != null) TextButton(onClick = { change(recent) }) { Text("Último día") }
-        } else {
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             IconButton(enabled = days.older != null, onClick = { days.older?.let(change) }) {
                 Icon(Icons.Filled.ChevronLeft, "Ir al día anterior con archivos")
             }

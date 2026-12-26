@@ -1,5 +1,15 @@
 package com.nikoneasy.transfer
 
+import android.animation.ValueAnimator
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
 import android.app.Activity
 import android.app.Instrumentation
 import android.app.UiAutomation
@@ -37,7 +47,7 @@ class RealCameraTest : Instrumentation() {
     }
 
     override fun onStart() {
-        if (mode !in setOf("production", "gallery", "viewer", "navigation")) {
+        if (mode !in setOf("production", "gallery", "viewer", "navigation", "screens")) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "Specify -e mode before testing hardware") })
             return
         }
@@ -46,7 +56,11 @@ class RealCameraTest : Instrumentation() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             runOnMainSync { activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             runBlocking { withContext(Dispatchers.Main.immediate) {
-                if (mode != "production") runGallery(activity as MainActivity) else runCamera()
+                when (mode) {
+                    "screens" -> checkScreens(activity as MainActivity)
+                    "production" -> runCamera()
+                    else -> runGallery(activity as MainActivity)
+                }
             } }
         }
         val error = outcome.exceptionOrNull()
@@ -66,7 +80,7 @@ class RealCameraTest : Instrumentation() {
             if (scroll && node.isScrollable) {
                 return node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
             }
-            if (label != null && (node.text?.toString() == label || node.contentDescription?.toString() == label)) {
+            if (label != null && (node.text?.toString()?.lines()?.any { it.trim() == label } == true || node.contentDescription?.toString() == label)) {
                 if (!click) return true
                 var parent: AccessibilityNodeInfo? = node
                 while (parent != null) {
@@ -86,6 +100,84 @@ class RealCameraTest : Instrumentation() {
         withTimeout(10_000) {
             while (!galleryAction(label = label, click = click)) delay(200)
         }
+    }
+
+    private suspend fun verifyChirp(activity: MainActivity, description: String, ratio: Float) {
+        fun find(view: View): ImageView? {
+            if (view is ImageView && view.contentDescription == description) return view
+            if (view is ViewGroup) for (i in 0 until view.childCount) {
+                find(view.getChildAt(i))?.let { return it }
+            }
+            return null
+        }
+        val image = withTimeout(6_000) {
+            var found = find(activity.window.decorView)
+            while (found?.drawable == null || !found.isShown || found.width == 0) {
+                delay(100)
+                found = find(activity.window.decorView)
+            }
+            found
+        }
+        val drawable = image.drawable
+        check(kotlin.math.abs(drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight - ratio) < 0.01f) {
+            "La ilustración no corresponde a $description"
+        }
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            log("Ardilla visible con animaciones desactivadas")
+            return
+        }
+        val gif = drawable as? AnimatedImageDrawable ?: error("Se esperaba un GIF animado")
+        check(gif.isRunning && gif.repeatCount == AnimatedImageDrawable.REPEAT_INFINITE)
+        // Compare only the mascot area. No screenshots are saved or sent off the phone.
+        suspend fun frame(): Bitmap {
+            val xy = IntArray(2)
+            image.getLocationInWindow(xy)
+            val rect = Rect(xy[0], xy[1], xy[0] + image.width, xy[1] + image.height)
+            val pixels = Bitmap.createBitmap(96, (96 / ratio).toInt(), Bitmap.Config.ARGB_8888)
+            val result = CompletableDeferred<Int>()
+            PixelCopy.request(activity.window, rect, pixels, { result.complete(it) }, Handler(Looper.getMainLooper()))
+            check(withTimeout(2_000) { result.await() } == PixelCopy.SUCCESS)
+            return pixels
+        }
+        delay(250)
+        val first = frame()
+        withTimeout(5_000) {
+            do {
+                delay(175)
+                val current = frame()
+                val changed = !first.sameAs(current)
+                current.recycle()
+            } while (!changed)
+        }
+        first.recycle()
+        log("GIF en movimiento confirmado · $description")
+    }
+
+    private suspend fun checkScreens(activity: MainActivity) {
+        val vm = ViewModelProvider(activity)[MainViewModel::class.java]
+        withTimeout(5_000) { vm.state.first { it.settingsLoaded } }
+        check(!vm.state.value.settings.connectOnOpen && vm.state.value.status == ConnectionStatus.IDLE)
+        awaitControl("ChirpLink")
+        awaitControl("Galería", click = true)
+        awaitControl("No hay fotos que mostrar")
+        awaitControl("Conectar cámara")
+        if (vm.state.value.settings.mascot) verifyChirp(activity, "Chirp olvidadiza", 640f / 616f)
+        log("Galería sin conexión confirmada")
+        awaitControl("Descargas", click = true)
+        withTimeout(10_000) {
+            while (!galleryAction(label = "Ver galería") && !galleryAction(label = "Compartir")) delay(200)
+        }
+        check(!galleryAction(label = "No se pudieron consultar las descargas."))
+        if (vm.state.value.settings.mascot && galleryAction(label = "Aún no hay descargas")) {
+            verifyChirp(activity, "Chirp dormida con su cámara", 560f / 495f)
+        }
+        log("Descargas locales confirmadas")
+        awaitControl("Ajustes", click = true)
+        awaitControl("Guardar en")
+        awaitControl("Enlace automático")
+        awaitControl("Cámara", click = true)
+        awaitControl("ChirpLink")
+        log("Ajustes e inicio confirmados")
     }
 
     private suspend fun verifyViewer(vm: MainViewModel, activity: MainActivity) {
@@ -136,19 +228,19 @@ class RealCameraTest : Instrumentation() {
                 check(link.status == ConnectionStatus.CONNECTED)
                 check(link.device?.model?.contains("D5600", true) == true)
                 log("D5600 confirmada · sesión ${link.generation}")
-                awaitControl("Fotos en cámara")
+                awaitControl("Filtros de la galería")
                 log("Galería automática confirmada")
                 if (mode == "navigation") {
                     awaitControl("Volver al inicio", click = true)
-                    awaitControl("Ver fotos en la cámara")
+                    awaitControl("Descargar fotos")
                     log("Flecha de regreso confirmada")
-                    awaitControl("Ver fotos en la cámara", click = true)
-                    awaitControl("Fotos en cámara")
+                    awaitControl("Descargar fotos", click = true)
+                    awaitControl("Filtros de la galería")
                     withTimeout(30_000) { vm.state.first { it.objects.isNotEmpty() && !it.isLoadingObjects } }
                     withContext(Dispatchers.IO) { sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
-                    awaitControl("Ver fotos en la cámara")
+                    awaitControl("Descargar fotos")
                     delay(1_000)
-                    check(galleryAction(label = "Ver fotos en la cámara"))
+                    check(galleryAction(label = "Descargar fotos"))
                     check(session.state.value == link && app.client.hasEventChannel)
                     log("Regreso de Android confirmado con la misma sesión")
                     return@withTimeout

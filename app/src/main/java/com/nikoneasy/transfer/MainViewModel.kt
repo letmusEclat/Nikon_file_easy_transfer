@@ -38,6 +38,7 @@ data class AppUiState(
     val openGalleryOnConnect: Boolean = false,
     val message: String = "Configura la red Wi-Fi de tu cámara",
     val settings: CameraSettings = CameraSettings(),
+    val settingsLoaded: Boolean = false,
     val device: DeviceSummary? = null,
     val objects: List<CameraObject> = emptyList(),
     val thumbnails: Map<UInt, ByteArray> = emptyMap(),
@@ -92,7 +93,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsStore.settings.collect { value ->
                 session.updatePolicy(value)
-                mutableState.update { it.copy(settings = value) }
+                mutableState.update { it.copy(settings = value, settingsLoaded = true) }
             }
         }
         viewModelScope.launch {
@@ -114,6 +115,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSettings(value: CameraSettings) {
         mutableState.update { it.copy(settings = value) }
         viewModelScope.launch { settingsStore.save(value) }
+    }
+
+    private var initialLaunch = true
+
+    fun takeAutoConnect(): Boolean {
+        val current = state.value
+        if (!initialLaunch || !current.settingsLoaded) return false
+        initialLaunch = false
+        return current.settings.connectOnOpen && current.settings.ssid.isNotBlank() && current.status == ConnectionStatus.IDLE
     }
 
     fun connect() {
@@ -326,8 +336,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         it.copy(selected = selected)
     }
 
+    fun downloadAll(context: Context) {
+        val current = state.value
+        if (!current.connected) return
+        val filter = current.filter
+        val request = Intent(context, TransferService::class.java).apply {
+            action = TransferService.ACTION_ALL
+            putExtra(TransferService.EXTRA_KIND, filter.kind?.name)
+            putExtra(TransferService.EXTRA_DAY, filter.day?.toString())
+            filter.stars?.let { putExtra(TransferService.EXTRA_STARS, it) }
+            putExtra(TransferService.EXTRA_DESTINATION, current.settings.destination)
+            putExtra(TransferService.EXTRA_NOTIFY, current.settings.notifyCompleted)
+        }
+        ContextCompat.startForegroundService(context, request)
+    }
+
     fun downloadSelected(context: Context) {
         val snapshot = state.value
+        if (!snapshot.connected) return
         snapshot.objects.filter { it.handle in snapshot.selected }.forEach { item ->
             val intent = Intent(context, TransferService::class.java).apply {
                 putExtra(TransferService.EXTRA_HANDLE, item.handle.toLong())
@@ -338,6 +364,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 putExtra(TransferService.EXTRA_CAPTURED, item.capturedAt)
                 putExtra(TransferService.EXTRA_KIND, item.kind.name)
                 putExtra(TransferService.EXTRA_DESTINATION, snapshot.settings.destination)
+                putExtra(TransferService.EXTRA_NOTIFY, snapshot.settings.notifyCompleted)
             }
             ContextCompat.startForegroundService(context, intent)
         }

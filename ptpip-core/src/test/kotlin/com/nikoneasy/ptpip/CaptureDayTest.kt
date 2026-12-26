@@ -92,4 +92,23 @@ class CaptureDayTest {
         assertEquals(DayNavigation(LocalDate.of(2026, 10, 19), target.plusDays(2)), catalog.navigation)
         assertTrue(reads.size < 45)
     }
+
+    @Test fun bulkVisitHonoursDayAndDoesNotStopAfterFirstPage() = runBlocking {
+        val catalog = Catalog(target)
+        catalog.refresh(mapOf(1u to (1u..180u).toList()))
+        val visited = mutableListOf<UInt>()
+        val reads = mutableSetOf<UInt>()
+        catalog.visit({ handle ->
+            assertTrue(reads.add(handle))
+            val date = when {
+                handle < 50u -> "20261221"
+                handle <= 149u -> "20261222"
+                else -> "20261223"
+            }
+            CameraObject(handle, 1u, 0, 120, "N.jpg", date + "T123000", ObjectKind.JPEG)
+        }) { visited.add(it.handle) }
+        assertEquals((149u downTo 50u).toList(), visited)
+        assertTrue(catalog.items.isEmpty())
+        assertEquals(0, catalog.scanned)
+    }
 }

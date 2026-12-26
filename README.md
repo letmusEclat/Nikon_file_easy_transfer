@@ -4,21 +4,28 @@ Aplicación Android nativa y ligera para explorar y transferir fotografías desd
 
 ## Estado
 
-La versión 0.1.13 conecta el teléfono al punto de acceso Wi-Fi de la cámara, abre la sesión PTP/IP y entra automáticamente en la galería de miniaturas con selección múltiple. Muestra primero las tomas más recientes y añade grupos de hasta 30 archivos al desplazarte. Las fotos se descargan en `Pictures/NikonD5600` o `DCIM/NikonD5600` y los vídeos en `DCIM/NikonD5600`. El servicio en primer plano comprueba la longitud de cada archivo antes de publicarlo.
+La versión 0.1.16 conecta el teléfono al punto de acceso Wi-Fi de la cámara, abre la sesión PTP/IP y entra automáticamente en la galería de miniaturas con selección múltiple. Muestra primero las tomas más recientes y añade grupos de hasta 30 archivos al desplazarte. Las instalaciones nuevas guardan fotos en `Pictures/ChirpLink` y vídeos en `DCIM/ChirpLink`. Si ya elegiste otra ubicación se conserva esa preferencia. El servicio en primer plano comprueba la longitud de cada archivo antes de publicarlo.
 
 Mientras la app está visible, una consulta ligera de almacenamiento mantiene activa la sesión en las pausas. La pantalla se mantiene encendida al explorar la galería conectada. Si se interrumpe la sesión, la app intenta recuperar primero PTP sobre el enlace Wi-Fi disponible. La reconexión automática se puede desactivar en Ajustes. Un archivo interrumpido vuelve a empezar desde el primer byte y se reintenta hasta dos veces.
 
 ## Conectar la cámara
 
-La pantalla inicial lleva el encabezado **Nikon ChirpLink**. El nombre instalado sigue siendo **Nikon Easy Transfer**.
+La pantalla inicial lleva el encabezado **ChirpLink**. El nombre instalado sigue siendo **Nikon Easy Transfer**.
 
 1. En la D5600, abre **Configuración → Wi‑Fi → Establecer conexión Wi‑Fi**.
-2. Toca el engranaje y guarda el nombre de red y la contraseña que aparecen en la cámara.
-3. Pulsa **Conectar a la cámara** o **Buscar cámaras disponibles**. La app solicita a Android la red configurada. Acepta el diálogo del sistema si aparece.
+2. En **Ajustes → Nikon D5600** escribe el nombre de red y la contraseña que aparecen en la cámara. Pulsa **Guardar y conectar**.
+3. Si ya guardaste la red, pulsa **Conectar a la cámara** en el inicio o **Conectar cámara** en Galería. La app solicita a Android la red configurada. Acepta el diálogo del sistema si aparece.
 4. Mientras aparece el radar, la flecha, el gesto Atrás o **Cancelar y volver** detienen la búsqueda. Si la conexión tarda más de 60 segundos, la app vuelve al inicio con un aviso.
-5. Cuando la cámara confirme la sesión, se abrirá la galería. La flecha o el gesto Atrás vuelven al inicio y conservan la conexión. Pulsa **Ver fotos en la cámara** para volver a entrar o **Desconectar** para finalizar.
+5. Cuando la cámara confirme la sesión, se abrirá la galería. La flecha o el gesto Atrás vuelven al inicio y conservan la conexión. Pulsa **Descargar fotos** para volver a entrar o **Desconectar** para finalizar.
 
-La campana abre el diagnóstico con las opciones para copiar y limpiar el registro. El icono de Chirp en la barra inferior abre la guía de conexión. Bluetooth aparece como no disponible y permite continuar por Wi‑Fi.
+El indicador de conexión del encabezado y **Ajustes → Ayuda → Actividad y diagnóstico** abren el registro, que se puede copiar o limpiar.
+
+## Las cuatro pestañas
+
+- **Cámara** muestra la conexión y las fotos nuevas entre las que ya cargó la galería. Comprueba nombre y tamaño contra los archivos guardados por la aplicación. **Descargar todo** requiere confirmación y recorre el filtro activo, incluidas las páginas pendientes. Disparo remoto y Live View quedan identificados como funciones no disponibles.
+- **Galería** muestra tres columnas. Toca una foto para verla, mantén pulsada una miniatura o usa su círculo para seleccionarla. La barra inferior permite descargar la selección. Sin cámara, la ardilla olvidadiza aparece sobre «No hay fotos que mostrar» y el botón «Conectar cámara». La ardilla dormida acompaña las búsquedas sin resultados, la tarjeta vacía y la pantalla de Descargas sin archivos. La animación se repite mientras la vista está activa y respeta **Ajustes → Mascota**. Si Android desactiva las animaciones se muestra una imagen fija del GIF.
+- **Descargas** agrupa por fecha de guardado los originales que la aplicación ha publicado en el teléfono. Sigue disponible sin la Nikon. Toca un archivo para abrirlo o pulsa **Compartir**, elige los archivos y confirma para abrir el selector de Android. El indicador de progreso permite cancelar las descargas en curso.
+- **Ajustes** configura la conexión, el álbum, la mascota, las notificaciones de finalización y el enlace al abrir la app. La notificación de progreso del servicio se gestiona por separado. Solo se transfieren originales. En **Guardar en** también puedes limpiar la caché. La ayuda contiene la guía de conexión.
 
 ## Ver una foto
 
@@ -31,6 +38,8 @@ Toca la imagen para abrir el visor a pantalla completa. La miniatura aparece mie
 - Marca la casilla de la esquina para seleccionar una foto y descargar el original. Los vídeos conservan la selección al tocar la tarjeta.
 
 ## Filtros de la galería
+
+Toca el icono de ajustes junto al contador de la galería y pulsa **Aplicar** tras elegir los filtros.
 
 - **Formato** abre en JPEG y permite elegir RAW (NEF), vídeo o todos los formatos.
 - **Estrellas** admite todas las calificaciones, una cantidad exacta de una a cinco estrellas, fotos sin calificar y rechazadas. Se combina con el formato y la fecha. Cambiar un filtro vuelve al inicio y limpia la selección.

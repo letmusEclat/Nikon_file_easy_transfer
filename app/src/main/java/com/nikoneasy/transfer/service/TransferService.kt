@@ -25,10 +25,18 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+import com.nikoneasy.ptpip.Catalog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.time.LocalDate
+
+data class TransferProgress(val message: String = "", val active: Boolean = false, val percent: Int = 0)
+
 class TransferService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
-    private val queue = ArrayDeque<TransferRequest>()
+    private val queue = ArrayDeque<Intent>()
+    private var completed = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -41,13 +49,80 @@ class TransferService : Service() {
         if (intent?.action == ACTION_CANCEL) {
             ConnectionLog.add("Cancelación de descargas solicitada")
             val container = (application as NikonTransferApp).container
+            current.value = TransferProgress("Transferencia cancelada")
             queue.clear()
             job?.cancel()
             if (reading) container.session.recover(container.session.state.value.generation)
             stopSelf()
             return START_NOT_STICKY
         }
-        val handle = intent?.getLongExtra(EXTRA_HANDLE, -1)?.takeIf { it >= 0 } ?: return START_NOT_STICKY
+        if (intent == null) return START_NOT_STICKY
+        queue.addLast(intent)
+        if (job?.isActive != true) {
+            completed = 0
+            current.value = TransferProgress("Preparando descargas…", true)
+            startForeground(NOTIFICATION_ID, notification("Preparando descargas…", 0))
+            job = scope.launch {
+                var notify = false
+                var failed = false
+                while (queue.isNotEmpty()) {
+                    val request = queue.removeFirst()
+                    notify = request.getBooleanExtra(EXTRA_NOTIFY, true)
+                    try {
+                        process(request)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failed = true
+                        ConnectionLog.failure("Descarga interrumpida", e)
+                        if (e.isSessionFailure) {
+                            queue.clear()
+                            val session = (application as NikonTransferApp).container.session
+                            session.recover(session.state.value.generation)
+                        }
+                    }
+                }
+                val result = when {
+                    failed -> "Transferencia incompleta · $completed archivos disponibles"
+                    completed == 0 -> "No hay coincidencias con estos filtros"
+                    completed == 1 -> "1 archivo disponible en el teléfono"
+                    else -> "$completed archivos disponibles en el teléfono"
+                }
+                current.value = TransferProgress(result)
+                if (notify && completed > 0) notifyResult(result)
+                stopSelf()
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private suspend fun process(intent: Intent) {
+        val destination = intent.getStringExtra(EXTRA_DESTINATION) ?: "Pictures"
+        suspend fun save(item: CameraObject) {
+            transfer(TransferRequest(item, destination))
+            completed++
+            ConnectionLog.add("Descarga procesada")
+        }
+        if (intent.action == ACTION_ALL) {
+            val container = (application as NikonTransferApp).container
+            val client = container.client
+            val kind = intent.getStringExtra(EXTRA_KIND)?.let(ObjectKind::valueOf)
+            val stars = intent.getIntExtra(EXTRA_STARS, -2).takeIf { it >= -1 }
+            val day = intent.getStringExtra(EXTRA_DAY)?.let(LocalDate::parse)
+            val catalog = Catalog(day)
+            val device = container.session.state.value.device ?: error("Sin cámara")
+            current.value = TransferProgress("Consultando la cámara…", true)
+            catalog.refresh(client.storageIds().associateWith { client.handles(it, kind) })
+            catalog.visit(client::metadata) { item ->
+                coroutineContext.ensureActive()
+                check(device == container.session.state.value.device)
+                if ((kind == null || item.kind == kind) && (stars == null || client.rating(item) == stars)) {
+                    save(item)
+                }
+            }
+            return
+        }
+        val handle = intent.getLongExtra(EXTRA_HANDLE, -1)?.takeIf { it >= 0 } ?: error("Identificador incorrecto")
         val item = CameraObject(
             handle.toUInt(),
             intent.getLongExtra(EXTRA_STORAGE, 0).toUInt(),
@@ -57,29 +132,17 @@ class TransferService : Service() {
             intent.getStringExtra(EXTRA_CAPTURED).orEmpty(),
             ObjectKind.valueOf(intent.getStringExtra(EXTRA_KIND) ?: ObjectKind.OTHER.name)
         )
-        queue.addLast(TransferRequest(item, intent.getStringExtra(EXTRA_DESTINATION) ?: "Pictures"))
-        if (job?.isActive != true) {
-            startForeground(NOTIFICATION_ID, notification(item.fileName, 0))
-            job = scope.launch {
-                while (queue.isNotEmpty()) {
-                    val request = queue.removeFirst()
-                    try {
-                        transfer(request)
-                        ConnectionLog.add("Descarga procesada")
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        ConnectionLog.failure("Descarga interrumpida", e)
-                        if (e.isSessionFailure) {
-                            queue.clear()
-                            break
-                        }
-                    }
-                }
-                stopSelf()
-            }
-        }
-        return START_NOT_STICKY
+        save(item)
+    }
+
+    private fun notifyResult(message: String) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val pending = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("ChirpLink").setContentText(message).setContentIntent(pending).setAutoCancel(true).build()
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID + 1, notification)
     }
 
     private var reading = false
@@ -105,6 +168,7 @@ class TransferService : Service() {
                     val percent = if (total > 0) ((done * 100) / total).toInt() else 0
                     if (percent != previousPercent) {
                         previousPercent = percent
+                        current.value = TransferProgress("${item.fileName} · $percent %", true, percent)
                         getSystemService(NotificationManager::class.java).notify(
                             NOTIFICATION_ID, notification(item.fileName, percent)
                         )
@@ -124,7 +188,11 @@ class TransferService : Service() {
         }
     }
 
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+    override fun onDestroy() {
+        scope.cancel()
+        if (current.value.active) current.value = TransferProgress("Transferencia interrumpida")
+        super.onDestroy()
+    }
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun notification(name: String, progress: Int) = NotificationCompat.Builder(this, CHANNEL)
@@ -142,6 +210,16 @@ class TransferService : Service() {
     companion object {
         private const val CHANNEL = "camera_transfers"
         private const val NOTIFICATION_ID = 5600
+        private val current = MutableStateFlow(TransferProgress())
+        val progress = current.asStateFlow()
+        fun dismiss() {
+            if (!current.value.active) current.value = TransferProgress()
+        }
+
+        const val ACTION_ALL = "all"
+        const val EXTRA_NOTIFY = "notify"
+        const val EXTRA_DAY = "day"
+        const val EXTRA_STARS = "stars"
         const val ACTION_CANCEL = "cancel"
         const val EXTRA_HANDLE = "handle"
         const val EXTRA_STORAGE = "storage"

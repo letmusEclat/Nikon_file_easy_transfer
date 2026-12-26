@@ -1,42 +1,59 @@
 package com.nikoneasy.transfer
 
-import android.graphics.Paint
-import android.graphics.Typeface
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal val Night = Color(0xFF121212)
-internal val Panel = Color(0xFF1F1F1E)
-internal val Sun = Color(0xFFF6E04D)
-internal val Subtext = Color(0xFFB7B7B5)
-internal val Hairline = Color(0xFF393938)
+internal val Panel = Color(0xFF1C1C1C)
+internal val Sun = Color(0xFFFFCC1A)
+internal val Mint = Color(0xFF5FD4C4)
+internal val Lilac = Color(0xFFC99BFF)
+internal val Rose = Color(0xFFFF7E9F)
+internal val Subtext = Color(0xFFAAAAAA)
+internal val Hairline = Color(0xFF333333)
+internal val NavBackground = Color(0xFF181818)
+
+@OptIn(ExperimentalTextApi::class)
+private val inter = FontFamily(listOf(400, 500, 600, 700).map {
+    Font(R.font.inter, weight = FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
+})
+
+internal val ChirpType = Typography().run {
+    Typography(
+        bodyLarge = bodyLarge.copy(fontFamily = inter, letterSpacing = 0.sp, lineHeight = 21.sp),
+        bodyMedium = bodyMedium.copy(fontFamily = inter, letterSpacing = 0.sp),
+        bodySmall = bodySmall.copy(fontFamily = inter, letterSpacing = 0.sp),
+        labelLarge = labelLarge.copy(fontFamily = inter, letterSpacing = 0.sp),
+        titleMedium = titleMedium.copy(fontFamily = inter), titleLarge = titleLarge.copy(fontFamily = inter)
+    )
+}
 
 internal val ChirpColors = darkColorScheme(
     primary = Sun, onPrimary = Night, primaryContainer = Sun, onPrimaryContainer = Night,
@@ -49,49 +66,61 @@ internal val ChirpColors = darkColorScheme(
     outline = Color(0xFF797977), outlineVariant = Hairline
 )
 
-internal enum class Destination(val label: String) {
-    CONNECT("Conectar"), GALLERY("Fotos"), GUIDE("Guía de conexión"),
-    SETTINGS("Ajustes"), EVENTS("Diagnóstico")
+internal enum class Destination(val label: String, val tint: Color, val icon: Int) {
+    CONNECT("Cámara", Sun, R.drawable.chirp_camera),
+    GALLERY("Galería", Mint, R.drawable.chirp_gallery),
+    DOWNLOADS("Descargas", Lilac, R.drawable.chirp_downloads),
+    SETTINGS("Ajustes", Rose, R.drawable.chirp_settings),
+    GUIDE("Guía de conexión", Rose, R.drawable.chirp_downloads),
+    EVENTS("Diagnóstico", Rose, R.drawable.chirp_settings)
+}
+
+internal val AppUiState.connected get() = status == ConnectionStatus.CONNECTED
+internal val AppUiState.model get() = device?.model?.trim()?.removePrefix("NIKON ")?.removePrefix("Nikon ")
+    ?.takeIf { it.isNotBlank() } ?: "D5600"
+
+internal fun Modifier.chirpBackdrop(tab: Destination) = drawBehind {
+    val ink = tab.tint.copy(alpha = .35f)
+    val line = Stroke(1.8.dp.toPx())
+    val x = size.width - 40.dp.toPx()
+    val y = 110.dp.toPx()
+    when (tab) {
+        Destination.GALLERY -> for (i in -1..1) {
+            drawCircle(ink, 55.dp.toPx(), Offset(x, y + (i * 30 - 10).dp.toPx()), style = line)
+        }
+        Destination.SETTINGS -> for (i in 0..2) {
+            drawRoundRect(ink, Offset(x - (80 - i * 25).dp.toPx(), y - (30 + i * 25).dp.toPx()),
+                Size(100.dp.toPx(), 90.dp.toPx()), CornerRadius(14.dp.toPx()), style = line)
+        }
+        else -> {
+            val radii = if (tab == Destination.DOWNLOADS) listOf(90, 62, 28) else listOf(95, 68, 40)
+            radii.forEach { drawCircle(ink, it.dp.toPx(), Offset(x, y), style = line) }
+        }
+    }
 }
 
 @Composable
-internal fun ChirpHeader(onEvents: () -> Unit, onSettings: () -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Panel).heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        BrandMark()
-        Text("Nikon ChirpLink", Modifier.weight(1f).padding(start = 10.dp),
-            fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        IconButton(onClick = onEvents) {
-            Icon(Icons.Outlined.NotificationsNone, "Actividad y diagnóstico", Modifier.size(25.dp))
+internal fun ChirpHeader(tab: Destination, state: AppUiState, diagnostics: () -> Unit, back: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = if (back == null) 20.dp else 4.dp, end = 20.dp, top = 8.dp, bottom = 6.dp)
+        .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (back != null) IconButton(onClick = back) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Volver al inicio", Modifier.size(20.dp), tint = tab.tint)
         }
-        IconButton(onClick = onSettings) {
-            Icon(Icons.Outlined.Settings, "Ajustes de conexión", Modifier.size(24.dp))
+        Text(if (tab == Destination.CONNECT) "ChirpLink" else tab.label, Modifier.weight(1f),
+            fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.heightIn(min = 44.dp).clickable(onClickLabel = "Abrir diagnóstico", onClick = diagnostics),
+            verticalAlignment = Alignment.CenterVertically) {
+            val tint = if (state.connected || state.status.connecting) tab.tint else Subtext
+            Box(Modifier.size(6.dp).then(if (state.connected) Modifier.background(tint, CircleShape)
+                else Modifier.border(1.dp, tint, CircleShape)))
+            Spacer(Modifier.width(5.dp))
+            Text(when {
+                state.connected -> "${state.model} conectada"
+                state.status.connecting -> "Conectando…"
+                else -> "Sin conexión"
+            }, Modifier.widthIn(max = 140.dp), color = tint, fontSize = 12.sp, lineHeight = 16.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-    }
-    HorizontalDivider(color = Hairline, thickness = 0.5.dp)
-}
-
-@Composable
-private fun BrandMark() {
-    val type = remember {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif-black", Typeface.ITALIC)
-            color = android.graphics.Color.BLACK
-            textAlign = Paint.Align.CENTER
-        }
-    }
-    Canvas(Modifier.size(34.dp).clipToBounds().background(Sun)) {
-        val edge = size.width
-        for (i in 0..10) {
-            val start = edge * (.33f + .085f * i)
-            drawLine(Color.White.copy(alpha = .78f), Offset(0f, start),
-                Offset(start, 0f), edge * (.012f + .002f * i))
-        }
-        type.textSize = edge * .35f
-        type.textScaleX = 1f
-        type.textScaleX = .9f * edge / type.measureText("Nikon")
-        drawContext.canvas.nativeCanvas.drawText("Nikon", edge * .48f, edge * .93f, type)
     }
 }
 
@@ -109,43 +138,59 @@ internal fun BackHeader(title: String, backLabel: String, back: () -> Unit) {
 
 @Composable
 internal fun ChirpNavigation(selected: Destination, navigate: (Destination) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Panel).height(58.dp).selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically) {
-        for (tab in listOf(Destination.CONNECT, Destination.GALLERY, Destination.GUIDE, Destination.SETTINGS)) {
-            val current = tab == selected
-            val tint = if (current) Sun else Color(0xFF929290)
-            Box(Modifier.weight(1f).fillMaxHeight()
-                .selectable(current, role = Role.Tab, onClick = { navigate(tab) })
-                .semantics { contentDescription = tab.label }, contentAlignment = Alignment.Center) {
-                when (tab) {
-                    Destination.CONNECT -> Icon(Icons.Filled.PhotoCamera, null, Modifier.size(30.dp), tint)
-                    Destination.GALLERY -> Icon(Icons.Filled.Image, null, Modifier.size(29.dp), tint)
-                    Destination.GUIDE -> ChirpMark(tint)
-                    Destination.SETTINGS -> Icon(Icons.Outlined.Settings, null, Modifier.size(27.dp), tint)
-                    Destination.EVENTS -> Unit
-                }
+    HorizontalDivider(color = Color(0xFF2A2A2A))
+    Row(Modifier.fillMaxWidth().background(NavBackground).padding(horizontal = 8.dp, vertical = 4.dp)
+        .selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+        for (tab in listOf(Destination.CONNECT, Destination.GALLERY, Destination.DOWNLOADS, Destination.SETTINGS)) {
+            val active = selected == tab
+            val tint = if (active) tab.tint else Color(0xFF999999)
+            Column(Modifier.weight(1f).heightIn(min = 56.dp)
+                .selectable(active, role = Role.Tab, onClick = { navigate(tab) }).padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(painterResource(tab.icon), null, Modifier.size(24.dp), tint)
+                Spacer(Modifier.height(4.dp))
+                Text(tab.label, color = tint, fontSize = 11.sp, lineHeight = 14.sp,
+                    textAlign = TextAlign.Center, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
     }
 }
 
 @Composable
-private fun ChirpMark(tint: Color) {
-    Canvas(Modifier.size(28.dp)) {
-        withTransform({ scale(size.width / 28f, size.height / 28f, Offset.Zero) }) {
-            val silhouette = Path().apply {
-                moveTo(4f, 10f)
-                cubicTo(1f, 3f, 7f, 0f, 11f, 5f)
-                quadraticTo(14f, 4f, 17f, 5f)
-                cubicTo(21f, 0f, 27f, 3f, 24f, 10f)
-                cubicTo(32f, 29f, -4f, 29f, 4f, 10f)
-                close()
+internal fun ChirpRow(icon: Int, accent: Color, title: String, subtitle: String, value: String? = null, onClick: () -> Unit) {
+    Surface(onClick = onClick, color = Panel, shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Hairline), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = accent)
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Color.White)
+                Text(subtitle, fontSize = 13.sp, lineHeight = 18.sp, color = Subtext)
             }
-            drawPath(silhouette, tint)
-            for (x in listOf(9f, 19f)) drawCircle(Panel, 2f, Offset(x, 14f))
-            drawCircle(Panel, 1.1f, Offset(14f, 17.5f))
-            drawLine(Panel, Offset(5.5f, 6f), Offset(7f, 8f), 1.25f)
-            drawLine(Panel, Offset(22.5f, 6f), Offset(21f, 8f), 1.25f)
+            if (value == null) Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp), tint = accent)
+            else Text(value, color = accent, fontSize = 16.sp)
         }
     }
+}
+
+@Composable
+internal fun ChirpButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Sun, contentColor = Night),
+        shape = RoundedCornerShape(14.dp)) {
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+internal fun ChirpMessage(message: String, modifier: Modifier = Modifier) {
+    Text(message, modifier.background(Color.White, RoundedCornerShape(16.dp))
+        .padding(horizontal = 14.dp, vertical = 10.dp), color = Night, fontSize = 14.sp,
+        lineHeight = 18.sp, textAlign = TextAlign.Center)
+}
+
+@Composable
+internal fun ChirpPortrait(modifier: Modifier) {
+    Image(painterResource(R.drawable.chirp_portrait), "Chirp con su cámara",
+        modifier.clip(CircleShape), contentScale = ContentScale.Crop)
 }

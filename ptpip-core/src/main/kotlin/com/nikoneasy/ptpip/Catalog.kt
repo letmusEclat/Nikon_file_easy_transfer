@@ -93,6 +93,18 @@ class Catalog(private val day: LocalDate? = null) {
         prepared = true
     }
 
+    /** Explicit bulk transfer: use the same date bounds without retaining or sorting all objects. */
+    suspend fun visit(
+        fetch: suspend (UInt) -> CameraObject,
+        consume: suspend (CameraObject) -> Unit
+    ) {
+        prepare(fetch)
+        for (id in handles) {
+            val item = (if (id in samples) samples[id] else read(id, fetch)) ?: continue
+            if (day == null || item.captureDay == day) consume(item)
+        }
+    }
+
     suspend fun page(
         fetch: suspend (UInt) -> CameraObject,
         active: () -> Boolean = { true },
