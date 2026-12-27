@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
@@ -60,6 +61,7 @@ internal fun CameraSearch(state: AppUiState, cancel: () -> Unit) {
 
 @Composable
 private fun CameraRadar(modifier: Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
     val loop = rememberInfiniteTransition(label = "Radar")
     val angle by loop.animateFloat(-45f, 315f,
         infiniteRepeatable(tween(3400, easing = LinearEasing)), label = "Barrido")
@@ -80,10 +82,10 @@ private fun CameraRadar(modifier: Modifier) {
             rotate(angle) {
                 drawArc(Brush.sweepGradient(
                     0f to Color.Transparent, .76f to Color.Transparent,
-                    .9f to Sun.copy(alpha = .09f), 1f to Sun.copy(alpha = .30f), center = center),
+                    .9f to accent.copy(alpha = .09f), 1f to accent.copy(alpha = .30f), center = center),
                     startAngle = -86f, sweepAngle = 86f, useCenter = true,
                     topLeft = center - Offset(radius, radius), size = Size(radius * 2, radius * 2))
-                drawLine(Sun, center, center + Offset(radius, 0f), 1.25.dp.toPx())
+                drawLine(accent, center, center + Offset(radius, 0f), 1.25.dp.toPx())
             }
         }
         Image(painterResource(R.drawable.radar_camera), null, Modifier.fillMaxWidth(.51f))
@@ -92,13 +94,14 @@ private fun CameraRadar(modifier: Modifier) {
 
 @Composable
 private fun SearchProgress() {
+    val accent = MaterialTheme.colorScheme.primary
     val transition = rememberInfiniteTransition(label = "Conexión")
     val position by transition.animateFloat(0f, 1f, infiniteRepeatable(
         animation = tween(1150, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
         label = "Búsqueda en curso")
     Canvas(Modifier.width(172.dp).height(9.dp).clip(CircleShape).background(Hairline)
         .semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) {
-        drawRoundRect(Sun, topLeft = Offset(position * size.width / 2, 0f),
+        drawRoundRect(accent, topLeft = Offset(position * size.width / 2, 0f),
             size = Size(size.width / 2, size.height),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
     }

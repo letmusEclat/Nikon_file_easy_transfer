@@ -6,7 +6,7 @@
         <item name="android:windowBackground">#121212</item>
         <item name="android:statusBarColor">#1F1F1E</item>
         <item name="android:navigationBarColor">#1F1F1E</item>
-        <item name="android:colorAccent">#F6E04D</item>
+        <item name="android:colorAccent">@color/chirp_yellow</item>
     </style>
 </resources>
 

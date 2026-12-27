@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,8 +20,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -32,10 +35,6 @@ import androidx.compose.ui.unit.sp
 
 internal val Night = Color(0xFF121212)
 internal val Panel = Color(0xFF1C1C1C)
-internal val Sun = Color(0xFFFFCC1A)
-internal val Mint = Color(0xFF5FD4C4)
-internal val Lilac = Color(0xFFC99BFF)
-internal val Rose = Color(0xFFFF7E9F)
 internal val Subtext = Color(0xFFAAAAAA)
 internal val Hairline = Color(0xFF333333)
 internal val NavBackground = Color(0xFF181818)
@@ -55,32 +54,43 @@ internal val ChirpType = Typography().run {
     )
 }
 
-internal val ChirpColors = darkColorScheme(
-    primary = Sun, onPrimary = Night, primaryContainer = Sun, onPrimaryContainer = Night,
-    secondary = Sun, onSecondary = Night, secondaryContainer = Color(0xFF393621),
-    onSecondaryContainer = Sun, tertiary = Sun, background = Night, onBackground = Color.White,
-    surface = Panel, onSurface = Color.White, surfaceTint = Panel,
-    surfaceVariant = Color(0xFF2A2A29), onSurfaceVariant = Subtext,
-    surfaceContainerLowest = Night, surfaceContainerLow = Panel, surfaceContainer = Panel,
-    surfaceContainerHigh = Color(0xFF292928), surfaceContainerHighest = Color(0xFF30302F),
-    outline = Color(0xFF797977), outlineVariant = Hairline
-)
+@Composable
+internal fun chirpColors(): ColorScheme {
+    val yellow = colorResource(R.color.chirp_yellow)
+    return remember(yellow) {
+        val muted = yellow.copy(alpha = .14f).compositeOver(Panel)
+        darkColorScheme(
+            primary = yellow, onPrimary = Night, primaryContainer = yellow, onPrimaryContainer = Night,
+            secondary = yellow, onSecondary = Night, secondaryContainer = muted, onSecondaryContainer = yellow,
+            tertiary = yellow, onTertiary = Night, tertiaryContainer = muted, onTertiaryContainer = yellow,
+            error = yellow, onError = Night, errorContainer = muted, onErrorContainer = yellow,
+            inversePrimary = yellow, inverseSurface = Panel, inverseOnSurface = Color.White,
+            background = Night, onBackground = Color.White,
+            surface = Panel, onSurface = Color.White, surfaceTint = Panel,
+            surfaceVariant = Color(0xFF2A2A29), onSurfaceVariant = Subtext,
+            surfaceBright = Color(0xFF393939), surfaceDim = Night,
+            surfaceContainerLowest = Night, surfaceContainerLow = Panel, surfaceContainer = Panel,
+            surfaceContainerHigh = Color(0xFF292928), surfaceContainerHighest = Color(0xFF30302F),
+            outline = Color(0xFF797977), outlineVariant = Hairline
+        )
+    }
+}
 
-internal enum class Destination(val label: String, val tint: Color, val icon: Int) {
-    CONNECT("Cámara", Sun, R.drawable.chirp_camera),
-    GALLERY("Galería", Mint, R.drawable.chirp_gallery),
-    DOWNLOADS("Descargas", Lilac, R.drawable.chirp_downloads),
-    SETTINGS("Ajustes", Rose, R.drawable.chirp_settings),
-    GUIDE("Guía de conexión", Rose, R.drawable.chirp_downloads),
-    EVENTS("Diagnóstico", Rose, R.drawable.chirp_settings)
+internal enum class Destination(val label: String, val icon: Int) {
+    CONNECT("Cámara", R.drawable.chirp_camera),
+    GALLERY("Galería", R.drawable.chirp_gallery),
+    DOWNLOADS("Descargas", R.drawable.chirp_downloads),
+    SETTINGS("Ajustes", R.drawable.chirp_settings),
+    GUIDE("Guía de conexión", R.drawable.chirp_downloads),
+    EVENTS("Diagnóstico", R.drawable.chirp_settings)
 }
 
 internal val AppUiState.connected get() = status == ConnectionStatus.CONNECTED
 internal val AppUiState.model get() = device?.model?.trim()?.removePrefix("NIKON ")?.removePrefix("Nikon ")
     ?.takeIf { it.isNotBlank() } ?: "D5600"
 
-internal fun Modifier.chirpBackdrop(tab: Destination) = drawBehind {
-    val ink = tab.tint.copy(alpha = .35f)
+internal fun Modifier.chirpBackdrop(tab: Destination, accent: Color) = drawBehind {
+    val ink = accent.copy(alpha = .35f)
     val line = Stroke(1.8.dp.toPx())
     val x = size.width - 40.dp.toPx()
     val y = 110.dp.toPx()
@@ -104,13 +114,13 @@ internal fun ChirpHeader(tab: Destination, state: AppUiState, diagnostics: () ->
     Row(Modifier.fillMaxWidth().padding(start = if (back == null) 20.dp else 4.dp, end = 20.dp, top = 8.dp, bottom = 6.dp)
         .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) IconButton(onClick = back) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Volver al inicio", Modifier.size(20.dp), tint = tab.tint)
+            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Volver al inicio", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Text(if (tab == Destination.CONNECT) "ChirpLink" else tab.label, Modifier.weight(1f),
             fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.heightIn(min = 44.dp).clickable(onClickLabel = "Abrir diagnóstico", onClick = diagnostics),
             verticalAlignment = Alignment.CenterVertically) {
-            val tint = if (state.connected || state.status.connecting) tab.tint else Subtext
+            val tint = if (state.connected || state.status.connecting) MaterialTheme.colorScheme.primary else Subtext
             Box(Modifier.size(6.dp).then(if (state.connected) Modifier.background(tint, CircleShape)
                 else Modifier.border(1.dp, tint, CircleShape)))
             Spacer(Modifier.width(5.dp))
@@ -128,7 +138,7 @@ internal fun ChirpHeader(tab: Destination, state: AppUiState, diagnostics: () ->
 internal fun BackHeader(title: String, backLabel: String, back: () -> Unit) {
     Box(Modifier.fillMaxWidth().background(Panel).heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
         IconButton(onClick = back, Modifier.align(Alignment.CenterStart).padding(start = 6.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, backLabel, tint = Sun, modifier = Modifier.size(22.dp))
+            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, backLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         }
         Text(title, Modifier.padding(horizontal = 52.dp, vertical = 10.dp),
             fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
@@ -143,7 +153,7 @@ internal fun ChirpNavigation(selected: Destination, navigate: (Destination) -> U
         .selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
         for (tab in listOf(Destination.CONNECT, Destination.GALLERY, Destination.DOWNLOADS, Destination.SETTINGS)) {
             val active = selected == tab
-            val tint = if (active) tab.tint else Color(0xFF999999)
+            val tint = if (active) MaterialTheme.colorScheme.primary else Color(0xFF999999)
             Column(Modifier.weight(1f).heightIn(min = 56.dp)
                 .selectable(active, role = Role.Tab, onClick = { navigate(tab) }).padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -157,7 +167,8 @@ internal fun ChirpNavigation(selected: Destination, navigate: (Destination) -> U
 }
 
 @Composable
-internal fun ChirpRow(icon: Int, accent: Color, title: String, subtitle: String, value: String? = null, onClick: () -> Unit) {
+internal fun ChirpRow(icon: Int, title: String, subtitle: String, value: String? = null, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
     Surface(onClick = onClick, color = Panel, shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, Hairline), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -176,7 +187,6 @@ internal fun ChirpRow(icon: Int, accent: Color, title: String, subtitle: String,
 @Composable
 internal fun ChirpButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Sun, contentColor = Night),
         shape = RoundedCornerShape(14.dp)) {
         Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }

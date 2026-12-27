@@ -43,17 +43,18 @@ internal fun SettingsScreen(
     fun yes(value: Boolean) = if (value) "Sí" else "No"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ChirpRow(R.drawable.chirp_camera, Rose, "Nikon ${state.model}",
+        ChirpRow(R.drawable.chirp_wifi, "Nikon ${state.model}",
             if (state.connected) "Conectada por Wi-Fi" else "Configurar conexión Wi-Fi") { panel = Setting.NETWORK }
-        ChirpRow(R.drawable.chirp_settings, Rose, "Enlace automático", "Conectar al abrir la app",
+        ChirpRow(R.drawable.chirp_link, "Enlace automático", "Conectar al abrir la app",
             yes(options.connectOnOpen)) { panel = Setting.LINK }
-        ChirpRow(R.drawable.chirp_gallery, Rose, "Tamaño de descarga", "Original") { panel = Setting.SIZE }
-        ChirpRow(R.drawable.chirp_settings, Rose, "Guardar en", destinations.getValue(options.destination)) { panel = Setting.ALBUM }
-        ChirpRow(R.drawable.chirp_settings, Rose, "Notificaciones", "Transferencias completas", yes(notifications)) {
+        ChirpRow(R.drawable.chirp_resize, "Tamaño de descarga", "Original") { panel = Setting.SIZE }
+        ChirpRow(R.drawable.chirp_folder, "Guardar en", destinations.getValue(options.destination)) { panel = Setting.ALBUM }
+        ChirpRow(if (notifications) R.drawable.chirp_bell else R.drawable.chirp_bell_off,
+            "Notificaciones", "Transferencias completas", yes(notifications)) {
             if (!allowed && Build.VERSION.SDK_INT >= 33) request.launch(Manifest.permission.POST_NOTIFICATIONS)
             else update(options.copy(notifyCompleted = !notifications))
         }
-        ChirpRow(R.drawable.chirp_settings, Rose, "Ayuda", "Guía de conexión") { navigate(Destination.GUIDE) }
+        ChirpRow(R.drawable.chirp_help, "Ayuda", "Guía de conexión") { navigate(Destination.GUIDE) }
     }
     when (panel) {
         Setting.NETWORK -> CameraSettingsDialog(state, update, connect, disconnect, { panel = null })
@@ -128,7 +129,7 @@ internal fun CameraSettingsDialog(
                                 if (show) "Ocultar contraseña" else "Mostrar contraseña")
                         }
                     })
-                if (password.isNotBlank() && !canConnect && network.isNotBlank()) Text("La contraseña debe tener entre 8 y 63 caracteres.", color = Rose)
+                if (password.isNotBlank() && !canConnect && network.isNotBlank()) Text("La contraseña debe tener entre 8 y 63 caracteres.", color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = ::save, enabled = canConnect) { Text("Solo guardar") }
             }
         }

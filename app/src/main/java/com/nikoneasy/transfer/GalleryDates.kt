@@ -85,14 +85,15 @@ internal fun GalleryDatePicker(
             val sequential = dates?.days?.sequential == true
             val older = if (sequential) selected.minusDays(1) else dates?.days?.older
             val newer = if (sequential) selected.plusDays(1) else dates?.days?.newer
+            val arrowColors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                IconButton(enabled = older != null, onClick = { older?.let(change) }) {
+                IconButton(colors = arrowColors, enabled = older != null, onClick = { older?.let(change) }) {
                     Icon(Icons.Filled.ChevronLeft, if (sequential) "Día anterior" else "Ir al día anterior con archivos")
                 }
-                IconButton(enabled = newer != null, onClick = { newer?.let(change) }) {
+                IconButton(colors = arrowColors, enabled = newer != null, onClick = { newer?.let(change) }) {
                     Icon(Icons.Filled.ChevronRight, if (sequential) "Día siguiente" else "Ir al día siguiente con archivos")
                 }
-                IconButton(onClick = { change(null) }) { Icon(Icons.Filled.Close, "Mostrar todas las fechas") }
+                IconButton(colors = arrowColors, onClick = { change(null) }) { Icon(Icons.Filled.Close, "Mostrar todas las fechas") }
             }
         }
         when {

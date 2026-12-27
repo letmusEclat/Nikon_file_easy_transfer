@@ -78,7 +78,7 @@ internal fun rememberChirpGaze(visible: Boolean): ChirpGaze? {
 }
 
 // Observe the initial pass across the full home screen. Buttons and scrolling keep the gesture.
-internal fun Modifier.chirpTouches(gaze: ChirpGaze?): Modifier {
+internal fun Modifier.chirpTouches(gaze: ChirpGaze?, accent: Color): Modifier {
     if (gaze == null || !gaze.animated) return this
     return pointerInput(gaze) {
         coroutineScope {
@@ -98,7 +98,7 @@ internal fun Modifier.chirpTouches(gaze: ChirpGaze?): Modifier {
         val t = gaze.ripple.value
         if (t < 1f) {
             val scale = .3f + 1.5f * t
-            drawCircle(Color(0xFFFCD67A), 12.dp.toPx() * scale, gaze.point,
+            drawCircle(accent, 12.dp.toPx() * scale, gaze.point,
                 alpha = 1f - t, style = Stroke(2.dp.toPx() * scale))
         }
     }

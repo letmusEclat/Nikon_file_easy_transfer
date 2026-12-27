@@ -158,7 +158,7 @@ fun PhotoViewer(
                                 translationY = if (active) translation.y else 0f
                             })
                     } else if (!active || preview.error == null) {
-                        CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+                        CircularProgressIndicator(Modifier.align(Alignment.Center))
                     }
                 }
             }
@@ -167,7 +167,7 @@ fun PhotoViewer(
                     .statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = close) {
-                        Icon(Icons.Default.Close, contentDescription = "Cerrar imagen", tint = Color.White)
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar imagen", tint = MaterialTheme.colorScheme.primary)
                     }
                     Text(shown.fileName, Modifier.weight(1f), maxLines = 1,
                         overflow = TextOverflow.Ellipsis, color = Color.White)
@@ -181,7 +181,7 @@ fun PhotoViewer(
                     .background(Color.Black.copy(alpha = .76f)).navigationBarsPadding().padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (preview.error != null) {
-                        Text(preview.error, color = Color.White)
+                        Text(preview.error, color = MaterialTheme.colorScheme.error)
                         Button(onClick = { select(preview.item) }, enabled = connected) { Text("Reintentar") }
                     } else {
                         Text(if (preview.progress == 100) "Preparando imagen…"

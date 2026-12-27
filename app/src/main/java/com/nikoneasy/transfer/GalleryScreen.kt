@@ -67,19 +67,19 @@ internal fun GalleryScreen(
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("En la cámara · $count $nouns", Modifier.weight(1f), fontSize = 14.sp, color = Subtext)
             if (selected > 0) Text("$selected " + (if (feminine) "seleccionada" else "seleccionado") +
-                if (selected > 1) "s" else "", fontSize = 14.sp, color = Mint)
+                if (selected > 1) "s" else "", fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
             IconButton(onClick = { filters = true }, modifier = Modifier.size(40.dp)) {
-                Icon(painterResource(R.drawable.chirp_settings), "Filtros de la galería", tint = Mint)
+                Icon(painterResource(R.drawable.chirp_settings), "Filtros de la galería", tint = MaterialTheme.colorScheme.primary)
             }
         }
         if (filter != GalleryFilter()) {
             Text(listOfNotNull(formats[filter.kind], filter.day?.dayLabel(), filter.stars?.let { starChoices[it] })
                 .joinToString(" · "), Modifier.clickable { filters = true }.padding(bottom = 4.dp),
-                color = Mint, style = MaterialTheme.typography.bodySmall)
+                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
         if (!connected) {
-            Text(state.message, color = Mint)
-            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Mint)
+            Text(state.message, color = MaterialTheme.colorScheme.primary)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         Column(Modifier.fillMaxWidth()) {
             val pending = state.loadingThumbnails.size
@@ -100,7 +100,7 @@ internal fun GalleryScreen(
             if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.bodySmall, color = Subtext)
             Spacer(Modifier.height(4.dp))
             if (state.isLoadingObjects || pending > 0) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Mint)
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             if (state.days.sequential && state.scanned < state.total) {
                 Text("Fechas sin ordenar · búsqueda por bloques", style = MaterialTheme.typography.bodySmall)
@@ -119,7 +119,7 @@ internal fun GalleryScreen(
             when {
                 state.catalogError != null -> Spacer(content)
                 state.isLoadingObjects || !connected -> Box(content, contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Mint)
+                    CircularProgressIndicator()
                 }
                 else -> {
                     ChirpEmptyState(
@@ -151,7 +151,7 @@ internal fun GalleryScreen(
                         Row(Modifier.fillMaxWidth().clickable(enabled = entry.day != null) {
                             setFilter(state.filter.copy(day = entry.day))
                         }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(entry.day?.dayLabel() ?: "Sin fecha", color = Mint, style = MaterialTheme.typography.titleSmall)
+                            Text(entry.day?.dayLabel() ?: "Sin fecha", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.width(14.dp))
                             androidx.compose.material3.HorizontalDivider(Modifier.weight(1f), color = Hairline)
                         }
@@ -211,7 +211,7 @@ private fun <T> GalleryMenu(label: String, selected: T, choices: Map<T, String>,
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             choices.forEach { (value, title) ->
                 DropdownMenuItem(text = { Text(title) },
-                    trailingIcon = { if (selected == value) androidx.compose.material3.Icon(Icons.Default.Check, "Seleccionado") },
+                    trailingIcon = { if (selected == value) androidx.compose.material3.Icon(Icons.Default.Check, "Seleccionado", tint = MaterialTheme.colorScheme.primary) },
                     onClick = { open = false; choose(value) })
             }
         }
@@ -231,14 +231,14 @@ internal fun decodeThumbnail(bytes: ByteArray?): androidx.compose.ui.graphics.Im
 
 
 @Composable
-internal fun BoxScope.SelectMark(selected: Boolean, accent: Color, label: String, toggle: () -> Unit) {
+internal fun BoxScope.SelectMark(selected: Boolean, label: String, toggle: () -> Unit) {
     Box(Modifier.align(Alignment.BottomEnd).size(44.dp).clickable(onClick = toggle)
         .semantics { contentDescription = label; this.selected = selected }.padding(end = 6.dp, bottom = 6.dp),
         contentAlignment = Alignment.BottomEnd) {
-        Box(Modifier.size(22.dp).clip(CircleShape).background(if (selected) accent else Color.Black.copy(.25f))
+        Box(Modifier.size(22.dp).clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else Color.Black.copy(.25f))
             .then(if (selected) Modifier else Modifier.border(1.5.dp, Color.White.copy(.83f), CircleShape)),
             contentAlignment = Alignment.Center) {
-            if (selected) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Night)
+            if (selected) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }
@@ -251,7 +251,7 @@ private fun GalleryTile(item: CameraObject, thumbnail: ByteArray?, selected: Boo
         .combinedClickable(onClick = open, onLongClick = select)) {
         val bitmap = remember(thumbnail) { decodeThumbnail(thumbnail) }
         if (bitmap != null) Image(bitmap, item.fileName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else if (loading) CircularProgressIndicator(Modifier.size(24.dp).align(Alignment.Center), color = Mint, strokeWidth = 2.dp)
+        else if (loading) CircularProgressIndicator(Modifier.size(24.dp).align(Alignment.Center), strokeWidth = 2.dp)
         else Icon(if (item.kind == ObjectKind.VIDEO) Icons.Default.Videocam else Icons.Default.Photo,
             item.fileName, Modifier.align(Alignment.Center), tint = Subtext)
         val rating = when {
@@ -266,8 +266,8 @@ private fun GalleryTile(item: CameraObject, thumbnail: ByteArray?, selected: Boo
         }
         if (badge.isNotBlank()) Text(badge, Modifier.padding(5.dp)
             .background(Color.Black.copy(.65f), RoundedCornerShape(6.dp)).padding(horizontal = 4.dp),
-            fontSize = 11.sp, color = Sun, lineHeight = 17.sp)
-        SelectMark(selected, Mint, "Seleccionar ${item.fileName}", select)
+            fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, lineHeight = 17.sp)
+        SelectMark(selected, "Seleccionar ${item.fileName}", select)
     }
 }
 

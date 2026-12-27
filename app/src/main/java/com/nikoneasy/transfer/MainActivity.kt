@@ -110,12 +110,11 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
     val secondary = tab == Destination.EVENTS || tab == Destination.GUIDE
     val offlineGallery = tab == Destination.GALLERY && !state.connected && !state.status.connecting
     val gaze = rememberChirpGaze(tab == Destination.CONNECT && !searching)
-    val screen = if (offlineGallery) Color(0xFF0C0C0E) else Night
-    MaterialTheme(colorScheme = ChirpColors, typography = ChirpType) {
-        Surface(Modifier.fillMaxSize(), color = screen, contentColor = Color.White) {
-            Column(Modifier.fillMaxSize().chirpTouches(gaze).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    MaterialTheme(colorScheme = chirpColors(), typography = ChirpType) {
+        Surface(Modifier.fillMaxSize(), color = Night, contentColor = Color.White) {
+            Column(Modifier.fillMaxSize().chirpTouches(gaze, MaterialTheme.colorScheme.primary).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Column(Modifier.weight(1f).fillMaxWidth()
-                    .then(if (!searching && !secondary) Modifier.chirpBackdrop(tab) else Modifier)) {
+                    .then(if (!searching && !secondary) Modifier.chirpBackdrop(tab, MaterialTheme.colorScheme.primary) else Modifier)) {
                     if (searching) CameraSearch(state, backToHome)
                     else if (secondary) {
                         BackHeader(tab.label, "Volver", backToHome)

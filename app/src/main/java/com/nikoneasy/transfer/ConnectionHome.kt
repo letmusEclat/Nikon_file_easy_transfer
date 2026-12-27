@@ -61,10 +61,10 @@ internal fun ConnectionHome(
             }, Modifier.fillMaxWidth())
             InteractiveChirp(gaze, Modifier.widthIn(max = 210.dp).fillMaxWidth())
         }
-        if (failed) Text(state.message, color = Rose, textAlign = TextAlign.Center)
-        ChirpRow(R.drawable.chirp_gallery, Sun, "Descargar fotos", note) { navigate(Destination.GALLERY) }
-        ChirpRow(R.drawable.chirp_camera, Sun, "Disparo remoto", "Live View · No disponible") { remoteInfo = true }
-        ChirpRow(R.drawable.chirp_settings, Sun, "Enlace automático", "Conectar al abrir la app",
+        if (failed) Text(state.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+        ChirpRow(R.drawable.chirp_gallery, "Descargar fotos", note) { navigate(Destination.GALLERY) }
+        ChirpRow(R.drawable.chirp_camera, "Disparo remoto", "Live View · No disponible") { remoteInfo = true }
+        ChirpRow(R.drawable.chirp_link, "Enlace automático", "Conectar al abrir la app",
             if (settings.connectOnOpen) "Activo" else "Inactivo") {
             if (settings.ssid.isBlank() && !settings.connectOnOpen) navigate(Destination.SETTINGS)
             else update(settings.copy(connectOnOpen = !settings.connectOnOpen))
@@ -106,7 +106,7 @@ internal fun ConnectionGuide(settings: () -> Unit, connect: () -> Unit, diagnost
             "Deja encendida la cámara y acepta la solicitud de Android. La galería se abrirá al conectar."
         ).forEachIndexed { index, text ->
             Row(Modifier.fillMaxWidth()) {
-                Text("${index + 1}.", Modifier.width(28.dp), color = Sun)
+                Text("${index + 1}.", Modifier.width(28.dp), color = MaterialTheme.colorScheme.primary)
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
         }

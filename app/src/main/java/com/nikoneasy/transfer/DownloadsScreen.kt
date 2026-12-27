@@ -69,7 +69,7 @@ internal fun DownloadsScreen(gallery: () -> Unit) {
         if (progress.active || progress.message.isNotEmpty()) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(progress.message, Modifier.weight(1f), fontSize = 13.sp, color = Lilac, maxLines = 2)
+                    Text(progress.message, Modifier.weight(1f), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, maxLines = 2)
                     TextButton(onClick = {
                         if (progress.active) context.startService(Intent(context, TransferService::class.java)
                             .setAction(TransferService.ACTION_CANCEL))
@@ -77,7 +77,7 @@ internal fun DownloadsScreen(gallery: () -> Unit) {
                     }) { Text(if (progress.active) "Cancelar" else "Cerrar") }
                 }
                 if (progress.active) LinearProgressIndicator(progress = { progress.percent / 100f },
-                    color = Lilac, modifier = Modifier.fillMaxWidth())
+                    modifier = Modifier.fillMaxWidth())
             }
         }
         if (files.isEmpty()) {
@@ -90,14 +90,14 @@ internal fun DownloadsScreen(gallery: () -> Unit) {
             } else {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     if (failed) Text("No se pudieron consultar las descargas.", textAlign = TextAlign.Center)
-                    else CircularProgressIndicator(color = Lilac)
+                    else CircularProgressIndicator()
                 }
             }
             ChirpButton("Ver galería", onClick = gallery)
         } else {
             if (selecting) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (selection.isEmpty()) "Elige qué compartir" else "${selection.size} en la selección",
-                    Modifier.weight(1f), color = Lilac)
+                    Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
                 TextButton(onClick = { selecting = false; chosen = emptySet() }) { Text("Cancelar") }
             }
             LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(1f),
@@ -109,7 +109,7 @@ internal fun DownloadsScreen(gallery: () -> Unit) {
                             today -> "Hoy"
                             today.minusDays(1) -> "Ayer"
                             else -> date.dayLabel()
-                        }, fontSize = 14.sp, color = Lilac, fontWeight = FontWeight.SemiBold)
+                        }, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     }
                     itemsIndexed(group, key = { _, file -> file.uri.toString() },
                         span = { i, _ -> GridItemSpan(if (i == 0 && group.first() == files.first()) 3 else 1) }) { _, file ->
@@ -149,7 +149,7 @@ private fun DownloadTile(file: PhoneMedia, large: Boolean, selecting: Boolean, c
         thumbnail?.let { Image(it, file.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             ?: Icon(Icons.Default.Image, file.name, tint = Subtext)
         if (file.mime.startsWith("video/")) Icon(Icons.Default.PlayCircle, "Vídeo")
-        if (selecting) SelectMark(checked, Lilac, "Seleccionar ${file.name}", toggle)
+        if (selecting) SelectMark(checked, "Seleccionar ${file.name}", toggle)
     }
 }
 

@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import com.nikoneasy.ptpip.CameraObject
 import com.nikoneasy.ptpip.ObjectKind
 import com.nikoneasy.transfer.MainActivity
+import com.nikoneasy.transfer.R
 import com.nikoneasy.transfer.ConnectionLog
 import com.nikoneasy.transfer.NikonTransferApp
 import com.nikoneasy.ptpip.isSessionFailure
@@ -140,6 +141,7 @@ class TransferService : Service() {
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         val pending = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setColor(getColor(R.color.chirp_yellow))
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("ChirpLink").setContentText(message).setContentIntent(pending).setAutoCancel(true).build()
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID + 1, notification)
@@ -196,6 +198,7 @@ class TransferService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun notification(name: String, progress: Int) = NotificationCompat.Builder(this, CHANNEL)
+        .setColor(getColor(R.color.chirp_yellow))
         .setSmallIcon(android.R.drawable.stat_sys_download)
         .setContentTitle("Descargando desde la Nikon")
         .setContentText(name)
