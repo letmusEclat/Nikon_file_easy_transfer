@@ -36,7 +36,6 @@ internal enum class ChirpIllustration(val asset: String, val ratio: Float, val d
 internal fun ChirpEmptyState(
     title: String,
     message: String,
-    mascot: Boolean,
     modifier: Modifier = Modifier,
     illustration: ChirpIllustration = ChirpIllustration.SLEEPING
 ) {
@@ -47,7 +46,7 @@ internal fun ChirpEmptyState(
             .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            if (mascot) AnimatedChirp(illustration, Modifier.width(artWidth).aspectRatio(illustration.ratio))
+            AnimatedChirp(illustration, Modifier.width(artWidth).aspectRatio(illustration.ratio))
             Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 lineHeight = 27.sp, textAlign = TextAlign.Center)
             Text(message, Modifier.widthIn(max = 300.dp), fontSize = 15.sp,

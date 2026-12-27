@@ -109,7 +109,7 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
 
     val secondary = tab == Destination.EVENTS || tab == Destination.GUIDE
     val offlineGallery = tab == Destination.GALLERY && !state.connected && !state.status.connecting
-    val gaze = rememberChirpGaze(tab == Destination.CONNECT && !searching && state.settings.mascot)
+    val gaze = rememberChirpGaze(tab == Destination.CONNECT && !searching)
     val screen = if (offlineGallery) Color(0xFF0C0C0E) else Night
     MaterialTheme(colorScheme = ChirpColors, typography = ChirpType) {
         Surface(Modifier.fillMaxSize(), color = screen, contentColor = Color.White) {
@@ -119,7 +119,7 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
                     if (searching) CameraSearch(state, backToHome)
                     else if (secondary) {
                         BackHeader(tab.label, "Volver", backToHome)
-                        if (tab == Destination.GUIDE) ConnectionGuide(state.settings.mascot,
+                        if (tab == Destination.GUIDE) ConnectionGuide(
                             { tab = Destination.SETTINGS }, start, { navigate(Destination.EVENTS) })
                         else DiagnosticsScreen(state)
                     } else {
@@ -133,12 +133,12 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
                                         navigate(Destination.DOWNLOADS)
                                     }, navigate)
                                 Destination.GALLERY -> GalleryScreen(
-                                    state, grid, rows, start, viewModel::setFilter, viewModel::loadThumbnail,
+                                    state, grid, rows, start, viewModel::setFilter, viewModel::previewDates, viewModel::loadThumbnail,
                                     viewModel::openPhoto, viewModel::toggleSelection, {
                                         viewModel.downloadSelected(context)
                                         navigate(Destination.DOWNLOADS)
                                     }, { viewModel.loadObjects(more = true) })
-                                Destination.DOWNLOADS -> DownloadsScreen(state.settings.mascot) { navigate(Destination.GALLERY) }
+                                Destination.DOWNLOADS -> DownloadsScreen { navigate(Destination.GALLERY) }
                                 Destination.SETTINGS -> SettingsScreen(state, viewModel::updateSettings,
                                     { viewModel.clearThumbnailCache() }, start, viewModel::disconnect, navigate)
                                 else -> Unit

@@ -40,6 +40,50 @@ class CaptureDayTest {
         assertNull(locateDay(64, target) { target.plusDays(it.toLong()) })
     }
 
+    @Test fun resetAndStepBackTwiceWithoutLoadingGalleryPages() = runBlocking {
+        val index = mapOf(1u to (1u..2879u).toList())
+        val cache = mutableMapOf<UInt, CameraObject>()
+        suspend fun preview(day: LocalDate?): Catalog {
+            val catalog = Catalog(day)
+            catalog.refresh(index)
+            catalog.prepare(fetch = { id ->
+                cache.getOrPut(id) {
+                    val date = when {
+                        id <= 2450u -> "20261128"
+                        id <= 2820u -> "20261212"
+                        else -> "20261219"
+                    }
+                    CameraObject(id, 1u, 0, 1, "x.jpg", date + "T121500", ObjectKind.JPEG)
+                }
+            })
+            assertTrue(catalog.items.isEmpty())
+            assertEquals(0, catalog.scanned)
+            return catalog
+        }
+        val latest = preview(GalleryFilter().day).latestDay
+        assertEquals(LocalDate.of(2026, 12, 19), latest)
+        val first = preview(latest).navigation
+        assertNull(first.newer)
+        assertEquals(LocalDate.of(2026, 12, 12), first.older)
+        val second = preview(first.older).navigation
+        assertEquals(latest, second.newer)
+        assertEquals(LocalDate.of(2026, 11, 28), second.older)
+        assertNull(preview(second.older).navigation.older)
+        assertTrue(cache.size < 75)
+    }
+
+    @Test fun newestDayIgnoresRowOrderAndClearsAfterRefresh() = runBlocking {
+        val catalog = Catalog()
+        catalog.refresh(mapOf(1u to listOf(1u, 2u, 3u)))
+        catalog.prepare(fetch = { id ->
+            val date = listOf("", "20261001", "20261219", "20261115")[id.toInt()]
+            CameraObject(id, 1u, 0, 1, "x.jpg", date + "T141000", ObjectKind.JPEG)
+        })
+        assertEquals(LocalDate.of(2026, 12, 19), catalog.latestDay)
+        catalog.refresh(emptyMap())
+        assertNull(catalog.latestDay)
+    }
+
     @Test fun cameraDayUsesLocalCalendarDate() {
         fun day(stamp: String) = CameraObject(1u, 1u, 0, 1, "x.mov", stamp, ObjectKind.VIDEO).captureDay
         assertEquals(target, day("20261222T235959"))

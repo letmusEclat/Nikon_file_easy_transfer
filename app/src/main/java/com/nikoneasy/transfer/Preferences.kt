@@ -15,7 +15,6 @@ data class CameraSettings(
     val ssid: String = "",
     val password: String = "",
     val destination: String = "ChirpLink",
-    val mascot: Boolean = true,
     val notifyCompleted: Boolean = true,
     val connectOnOpen: Boolean = false,
     val autoReconnect: Boolean = true,
@@ -28,7 +27,6 @@ class SettingsStore(private val context: Context) {
             ssid = values[SSID].orEmpty(),
             password = values[PASSWORD].orEmpty(),
             destination = values[DESTINATION] ?: "ChirpLink",
-            mascot = values[MASCOT] ?: true,
             notifyCompleted = values[NOTIFY_COMPLETED] ?: true,
             connectOnOpen = values[CONNECT_ON_OPEN] ?: false,
             autoReconnect = values[AUTO_RECONNECT] ?: true,
@@ -41,7 +39,6 @@ class SettingsStore(private val context: Context) {
             it[SSID] = settings.ssid.trim()
             it[PASSWORD] = settings.password
             it[DESTINATION] = settings.destination
-            it[MASCOT] = settings.mascot
             it[NOTIFY_COMPLETED] = settings.notifyCompleted
             it[CONNECT_ON_OPEN] = settings.connectOnOpen
             it[AUTO_RECONNECT] = settings.autoReconnect
@@ -53,7 +50,6 @@ class SettingsStore(private val context: Context) {
         val SSID = stringPreferencesKey("ssid")
         val PASSWORD = stringPreferencesKey("password")
         val DESTINATION = stringPreferencesKey("destination")
-        val MASCOT = booleanPreferencesKey("mascot")
         val CONNECT_ON_OPEN = booleanPreferencesKey("connect_on_open")
         val NOTIFY_COMPLETED = booleanPreferencesKey("completed_notifications")
         val AUTO_RECONNECT = booleanPreferencesKey("auto_reconnect")

@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun DownloadsScreen(mascot: Boolean, gallery: () -> Unit) {
+internal fun DownloadsScreen(gallery: () -> Unit) {
     val context = LocalContext.current
     val progress by TransferService.progress.collectAsState()
     var failed by remember { mutableStateOf(false) }
@@ -60,7 +60,7 @@ internal fun DownloadsScreen(mascot: Boolean, gallery: () -> Unit) {
     }
     androidx.activity.compose.BackHandler(enabled = selecting) { selecting = false; chosen = emptySet() }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (mascot && (progress.active || files.isNotEmpty())) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        if (progress.active || files.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ChirpPortrait(Modifier.size(64.dp))
             ChirpMessage(if (progress.active) "¡Chirp! Estoy guardando tus archivos."
@@ -85,7 +85,6 @@ internal fun DownloadsScreen(mascot: Boolean, gallery: () -> Unit) {
                 ChirpEmptyState(
                     title = "Aún no hay descargas",
                     message = "Las fotos y los vídeos que descargues de la cámara aparecerán aquí.",
-                    mascot = mascot,
                     modifier = Modifier.weight(1f)
                 )
             } else {

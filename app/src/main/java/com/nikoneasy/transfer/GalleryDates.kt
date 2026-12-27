@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nikoneasy.ptpip.CameraObject
 import com.nikoneasy.ptpip.DayNavigation
+import com.nikoneasy.ptpip.GalleryFilter
+import kotlinx.coroutines.isActive
 import com.nikoneasy.ptpip.captureDay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -46,28 +48,63 @@ internal fun groupByDay(files: List<CameraObject>, selected: LocalDate?) = build
     }
 }
 
+internal data class FilterDates(
+    val latest: LocalDate? = null,
+    val days: DayNavigation = DayNavigation(),
+    val failed: Boolean = false
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GalleryDatePicker(
-    selected: LocalDate?, recent: LocalDate?, days: DayNavigation, change: (LocalDate?) -> Unit
+    filter: GalleryFilter,
+    previewDates: suspend (GalleryFilter) -> FilterDates,
+    change: (LocalDate?) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    val selected = filter.day
+    val key = filter.copy(stars = null)
+    var result by remember(key, retry) { mutableStateOf<FilterDates?>(null) }
+    LaunchedEffect(key, retry) {
+        val dates = previewDates(key)
+        if (isActive) result = dates
+    }
+    val dates = result
+    val recent = dates?.latest
     Column(Modifier.fillMaxWidth()) {
         TextButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
             Icon(Icons.Filled.CalendarMonth, null, Modifier.size(20.dp))
             Spacer(Modifier.width(7.dp))
             Text(selected?.dayLabel() ?: "Todas las fechas")
         }
-        if (selected == null) {
-            if (recent != null) TextButton(onClick = { change(recent) }) { Text("Último día") }
-        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton(enabled = days.older != null, onClick = { days.older?.let(change) }) {
-                Icon(Icons.Filled.ChevronLeft, "Ir al día anterior con archivos")
+        if (selected == null && recent != null) {
+            TextButton(onClick = { change(recent) }) { Text("Último día · ${recent.dayLabel()}") }
+        }
+        if (selected != null) {
+            val sequential = dates?.days?.sequential == true
+            val older = if (sequential) selected.minusDays(1) else dates?.days?.older
+            val newer = if (sequential) selected.plusDays(1) else dates?.days?.newer
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                IconButton(enabled = older != null, onClick = { older?.let(change) }) {
+                    Icon(Icons.Filled.ChevronLeft, if (sequential) "Día anterior" else "Ir al día anterior con archivos")
+                }
+                IconButton(enabled = newer != null, onClick = { newer?.let(change) }) {
+                    Icon(Icons.Filled.ChevronRight, if (sequential) "Día siguiente" else "Ir al día siguiente con archivos")
+                }
+                IconButton(onClick = { change(null) }) { Icon(Icons.Filled.Close, "Mostrar todas las fechas") }
             }
-            IconButton(enabled = days.newer != null, onClick = { days.newer?.let(change) }) {
-                Icon(Icons.Filled.ChevronRight, "Ir al día siguiente con archivos")
+        }
+        when {
+            dates == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("Consultando fechas…", style = MaterialTheme.typography.bodySmall)
             }
-            IconButton(onClick = { change(null) }) { Icon(Icons.Filled.Close, "Mostrar todas las fechas") }
+            dates.failed -> TextButton(onClick = { retry++ }) { Text("Reintentar consulta de fechas") }
+            dates.days.sequential -> Text("Fechas sin ordenar. Las flechas avanzan un día a la vez.",
+                style = MaterialTheme.typography.bodySmall)
+            recent == null -> Text("No hay fechas disponibles para este formato.", style = MaterialTheme.typography.bodySmall)
         }
     }
     if (open) {

@@ -49,9 +49,6 @@ internal fun SettingsScreen(
             yes(options.connectOnOpen)) { panel = Setting.LINK }
         ChirpRow(R.drawable.chirp_gallery, Rose, "Tamaño de descarga", "Original") { panel = Setting.SIZE }
         ChirpRow(R.drawable.chirp_settings, Rose, "Guardar en", destinations.getValue(options.destination)) { panel = Setting.ALBUM }
-        ChirpRow(R.drawable.chirp_downloads, Rose, "Mascota", "Mensajes y animaciones", yes(options.mascot)) {
-            update(options.copy(mascot = !options.mascot))
-        }
         ChirpRow(R.drawable.chirp_settings, Rose, "Notificaciones", "Transferencias completas", yes(notifications)) {
             if (!allowed && Build.VERSION.SDK_INT >= 33) request.launch(Manifest.permission.POST_NOTIFICATIONS)
             else update(options.copy(notifyCompleted = !notifications))

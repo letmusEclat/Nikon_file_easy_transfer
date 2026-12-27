@@ -87,9 +87,15 @@ Para comprobar también el zoom, los filtros y la continuidad de la galería, si
 4. Navega más allá de las primeras 30 fotos. Comprueba que se cargan más resultados del filtro actual y que, al cerrar el visor, la última foto queda visible en la cuadrícula.
 5. Repite con el filtro Todos para comprobar que el visor omite vídeos y con una sola foto disponible para comprobar los límites.
 
-## Prueba de las vistas en 0.1.16
+## Comprobación de fechas en la D5600
 
-Con el APK de la aplicación y el de instrumentación instalados, deja el teléfono desbloqueado y desactiva **Conectar al abrir la app**. Ejecuta `.\tools\Test-NikonDevice.ps1 -Mode screens` con la Nikon desconectada. La prueba comprueba las cuatro pestañas, la galería sin conexión y la pantalla de descargas. Con **Ajustes → Mascota** activo, comprueba que la ardilla olvidadiza aparece en Galería sin conexión y la ardilla dormida en Descargas si está vacía. Verifica la descripción y las proporciones de cada imagen. Cuando Android permite animaciones, compara en memoria varios fotogramas del área de la ardilla y exige que cambie la imagen y que el GIF esté en bucle. No guarda capturas ni inicia envíos o descargas. Los modos `navigation`, `gallery` y `viewer` usan la cámara física.
+Con una tarjeta ordenada con al menos dos días de JPEG, `.\tools\Test-NikonDevice.ps1 -Mode dates` comprueba en la D5600 el restablecimiento desde una fecha vacía y el recorrido de ida y vuelta antes de aplicar. Cierra la conexión al terminar.
+
+Para la revisión manual, con la cámara conectada abre la galería y selecciona un día sin fotos. Vuelve a **Filtros**, pulsa **Restablecer filtros** y **Último día**. Con una tarjeta de varios días, pulsa la flecha izquierda dos veces y la derecha una vez sin aplicar los pasos intermedios. Comprueba que cambia la fecha y que **Cancelar** vuelve al filtro inicial. Repite y pulsa **Aplicar** para ver solo las fotos de la fecha elegida. En el registro de conexión, las líneas «Fechas» indican los días vecinos y el número de lecturas de metadatos.
+
+## Prueba de las vistas en 0.1.19
+
+Con el APK de la aplicación y el de instrumentación instalados, deja el teléfono desbloqueado y desactiva **Conectar al abrir la app**. Ejecuta `.\tools\Test-NikonDevice.ps1 -Mode screens` con la Nikon desconectada. La prueba recorre las cuatro pestañas. Con las animaciones de Android activadas, toca a la izquierda, a la derecha y debajo de los ojos de Chirp en Cámara. Comprueba en los píxeles de la pantalla que las pupilas se desplazan hacia el toque y vuelven al centro después de cuatro segundos. Toca «Descargar fotos» y verifica que se abre la galería sin conexión. Comprueba que la ardilla olvidadiza aparece en Galería sin conexión y la ardilla dormida en Descargas si está vacía. Verifica la descripción y las proporciones de cada imagen y comprueba que Ajustes ya no ofrece la opción de ocultar a Chirp. Cuando Android permite animaciones, compara en memoria varios fotogramas del área de la ardilla y exige que cambie la imagen y que el GIF esté en bucle. No guarda capturas ni inicia envíos o descargas. Los modos `navigation`, `gallery` y `viewer` usan la cámara física.
 
 ## Ejecución en Windows
 

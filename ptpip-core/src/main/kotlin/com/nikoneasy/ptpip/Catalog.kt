@@ -14,6 +14,8 @@ class Catalog(private val day: LocalDate? = null) {
     private var handles = emptyList<UInt>()
     private val samples = mutableMapOf<UInt, CameraObject?>()
     private var prepared = false
+    var latestDay: LocalDate? = null
+        private set
     private var blockEnd = 0
     var navigation = DayNavigation()
         private set
@@ -34,6 +36,7 @@ class Catalog(private val day: LocalDate? = null) {
         handles = snapshot.values.flatten().distinct()
         samples.clear()
         prepared = false
+        latestDay = null
         blockEnd = 0
         navigation = DayNavigation()
         scanned = 0
@@ -56,25 +59,29 @@ class Catalog(private val day: LocalDate? = null) {
             if (id !in samples) samples[id] = read(id, fetch)
             return samples[id]
         }
-        if (total <= PAGE_SIZE && day != null) {
+        if (total <= PAGE_SIZE) {
             val dates = handles.associateWith { sample(it)?.captureDay }
             if (!active()) return
             val valid = dates.values.filterNotNull()
-            navigation = DayNavigation(valid.filter { it < day }.maxOrNull(), valid.filter { it > day }.minOrNull())
-            handles = handles.filter { dates[it] == day }
-        } else if (total > PAGE_SIZE) {
+            latestDay = valid.maxOrNull()
+            if (day != null) {
+                navigation = DayNavigation(valid.filter { it < day }.maxOrNull(), valid.filter { it > day }.minOrNull())
+                handles = handles.filter { dates[it] == day }
+            }
+        } else {
             // Handles have no time semantics. Determine card order from actual capture timestamps.
             suspend fun endpoint(ids: List<UInt>): Pair<Int, String>? {
                 for ((i, id) in ids.take(16).withIndex()) {
                     if (!active()) return null
-                    val date = sample(id)?.capturedAt
-                    if (!date.isNullOrBlank()) return i to date
+                    val item = sample(id) ?: continue
+                    if (item.captureDay != null) return i to item.capturedAt
                 }
                 return null
             }
             val first = endpoint(handles)
             val last = endpoint(handles.asReversed())
             if (!active()) return
+            latestDay = samples.values.mapNotNull { it?.captureDay }.maxOrNull()
             val reverse = first == null || last == null || first.second <= last.second
             val ordered = if (reverse) handles.asReversed() else handles
             if (day == null) {

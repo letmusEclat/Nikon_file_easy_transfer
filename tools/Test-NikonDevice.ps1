@@ -1,7 +1,7 @@
 param(
     [string]$Adb = (Join-Path $PSScriptRoot '..\.gradle\sdk\platform-tools\adb.exe'),
     [string]$Serial,
-    [ValidateSet("production", "gallery", "viewer", "navigation", "screens")][string]$Mode = "production"
+    [ValidateSet("production", "gallery", "viewer", "navigation", "screens", "dates")][string]$Mode = "production"
 )
 
 # Only results from this invocation count. Never replay a previous success.
@@ -29,6 +29,8 @@ $passed = if ($Mode -eq "screens") {
     ($results -match 'Avance en visor confirmado') -and ($results -match 'Regreso a la primera foto en alta calidad confirmado')
 } elseif ($Mode -eq "navigation") {
     ($results -match 'Galer.a autom.tica confirmada') -and ($results -match 'Flecha de regreso confirmada') -and ($results -match 'Regreso de Android confirmado')
+} elseif ($Mode -eq "dates") {
+    $results -match 'Navegaci.n de fechas confirmada'
 } elseif ($Mode -eq "gallery") {
     ($results -match 'fechas en orden descendente') -and ($results -match 'Misma sesi.*activa tras 45 s')
 } else {

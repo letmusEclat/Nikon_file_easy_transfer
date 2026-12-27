@@ -16,6 +16,9 @@ import com.nikoneasy.ptpip.ObjectKind
 import com.nikoneasy.ptpip.DeviceSummary
 import com.nikoneasy.transfer.service.TransferService
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import com.nikoneasy.ptpip.isSessionFailure
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -159,6 +162,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             days = DayNavigation(), blockLimited = false, total = 0, scanned = 0, catalogError = null)
     }
 
+    private suspend fun indexFor(kind: ObjectKind?, current: () -> Boolean): Map<UInt, List<UInt>>? {
+        indexes[kind]?.let { return it }
+        if (!current()) return null
+        val client = container.client
+        val snapshot = client.storageIds().associateWith {
+            if (!current()) return null
+            client.handles(it, kind)
+        }
+        if (!current()) return null
+        indexes[kind] = snapshot
+        return snapshot
+    }
+
+    // The dialog has its own cursor. Only Apply replaces the displayed gallery and its selection.
+    internal suspend fun previewDates(filter: GalleryFilter): FilterDates {
+        val active = generation
+        val caller = currentCoroutineContext()
+        fun current() = caller.isActive && generation == active && state.value.connected
+        val unavailable = FilterDates(failed = true)
+        // Dismissing the dialog or choosing another day must not cancel an in-flight PTP command.
+        // Check the original job before every subsequent command instead.
+        return withContext(NonCancellable) {
+            try {
+                val snapshot = indexFor(filter.kind, ::current) ?: return@withContext unavailable
+                val preview = Catalog(filter.day)
+                preview.refresh(snapshot)
+                var queries = 0
+                preview.prepare(fetch = { id ->
+                    metadata[id] ?: container.client.metadata(id).also {
+                        queries++
+                        if (generation == active) metadata[id] = it
+                    }
+                }, active = ::current)
+                if (!current()) return@withContext unavailable
+                val days = preview.navigation
+                ConnectionLog.add("Fechas · ${filter.kind ?: "todos"} · día=${filter.day ?: "todos"} · último=${preview.latestDay} · anterior=${days.older} · siguiente=${days.newer} · consultas=$queries")
+                FilterDates(preview.latestDay, days)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ConnectionLog.failure("Consultar fechas", e)
+                if (e.isSessionFailure) session.recover(active)
+                unavailable
+            }
+        }
+    }
+
     fun setFilter(value: GalleryFilter) {
         if (state.value.filter == value) return
         // Let any PTP command already on the wire finish. Cancelling it closes the session.
@@ -228,12 +278,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
                 if (!indexed) {
-                    val snapshot = indexes[filter.kind] ?: client.storageIds().associateWith {
-                        if (!current()) return@launch
-                        client.handles(it, filter.kind)
-                    }
-                    if (!current()) return@launch
-                    indexes[filter.kind] = snapshot
+                    val snapshot = indexFor(filter.kind, ::current) ?: return@launch
                     if (page.refresh(snapshot)) {
                         mutableState.update { it.copy(objects = emptyList(), selected = emptySet(), unreadable = 0) }
                     }

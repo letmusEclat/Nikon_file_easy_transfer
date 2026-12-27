@@ -22,6 +22,8 @@ import android.view.WindowManager
 import android.view.MotionEvent
 import android.view.InputDevice
 import com.nikoneasy.ptpip.Catalog
+import com.nikoneasy.ptpip.GalleryFilter
+import com.nikoneasy.ptpip.captureDay
 import com.nikoneasy.ptpip.ObjectKind
 import com.nikoneasy.ptpip.isMedia
 import com.nikoneasy.ptpip.isSessionFailure
@@ -47,7 +49,7 @@ class RealCameraTest : Instrumentation() {
     }
 
     override fun onStart() {
-        if (mode !in setOf("production", "gallery", "viewer", "navigation", "screens")) {
+        if (mode !in setOf("production", "gallery", "viewer", "navigation", "screens", "dates")) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "Specify -e mode before testing hardware") })
             return
         }
@@ -65,6 +67,9 @@ class RealCameraTest : Instrumentation() {
         }
         val error = outcome.exceptionOrNull()
         val result = if (error == null) "OK" else "FALLO ${error.javaClass.simpleName}"
+        error?.stackTrace?.firstOrNull { it.className.startsWith(RealCameraTest::class.java.name) }?.let {
+            log("Fallo en ${it.methodName} · línea ${it.lineNumber}")
+        }
         log(result)
         finish(if (error == null) Activity.RESULT_OK else Activity.RESULT_CANCELED,
             Bundle().apply { putString("stream", "$result\n") })
@@ -84,7 +89,7 @@ class RealCameraTest : Instrumentation() {
                 if (!click) return true
                 var parent: AccessibilityNodeInfo? = node
                 while (parent != null) {
-                    if (parent.isClickable) return parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    if (parent.isClickable) return parent.isEnabled && parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                     parent = parent.parent
                 }
             }
@@ -100,6 +105,103 @@ class RealCameraTest : Instrumentation() {
         withTimeout(10_000) {
             while (!galleryAction(label = label, click = click)) delay(200)
         }
+    }
+
+    private suspend fun captureArea(activity: MainActivity, area: Rect, width: Int, height: Int): Bitmap {
+        val pixels = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val result = CompletableDeferred<Int>()
+        PixelCopy.request(activity.window, area, pixels, { result.complete(it) }, Handler(Looper.getMainLooper()))
+        check(withTimeout(2_000) { result.await() } == PixelCopy.SUCCESS)
+        return pixels
+    }
+
+    private suspend fun controlBounds(label: String): Rect = withTimeout(5_000) {
+        withContext(Dispatchers.IO) {
+            val automation = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+            val bounds = Rect()
+            fun find(node: AccessibilityNodeInfo) {
+                if (node.text?.toString() == label || node.contentDescription?.toString() == label) {
+                    node.getBoundsInScreen(bounds)
+                }
+                for (index in 0 until node.childCount) {
+                    if (!bounds.isEmpty) break
+                    node.getChild(index)?.let { find(it) }
+                }
+            }
+            while (bounds.isEmpty) {
+                val root = automation.rootInActiveWindow
+                if (root?.packageName?.toString() == targetContext.packageName) {
+                    find(root)
+                }
+                if (bounds.isEmpty) delay(100)
+            }
+            bounds
+        }
+    }
+
+    private suspend fun tap(x: Int, y: Int) = withContext(Dispatchers.IO) {
+        val root = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).rootInActiveWindow
+        check(root?.packageName?.toString() == targetContext.packageName)
+        val start = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try { sendPointerSync(event) } finally { event.recycle() }
+        }
+    }
+
+    private suspend fun verifyGaze(activity: MainActivity) {
+        log("Buscando el avatar en Cámara")
+        val art = controlBounds("Chirp con su cámara")
+        log("Avatar visible · $art")
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        fun x(fraction: Float) = art.left + (fraction * art.width()).toInt()
+        fun y(fraction: Float) = art.top + (fraction * art.height()).toInt()
+        val eyes = Rect(x(.404f), y(.208f), x(.691f), y(.333f))
+        val origin = IntArray(2)
+        activity.window.decorView.getLocationOnScreen(origin)
+        eyes.offset(-origin[0], -origin[1])
+
+        // Measure the two dark pupils in the rendered image. Skip a frame during a blink.
+        suspend fun pupils(): Pair<Float, Float> = withTimeout(1_500) {
+            var count: Int
+            var sumX: Int
+            var sumY: Int
+            do {
+                count = 0
+                sumX = 0
+                sumY = 0
+                val frame = captureArea(activity, Rect(eyes), 144, 60)
+                for (row in 0 until frame.height) for (column in 0 until frame.width) {
+                    if (android.graphics.Color.red(frame.getPixel(column, row)) < 110) {
+                        count++
+                        sumX += column
+                        sumY += row
+                    }
+                }
+                frame.recycle()
+                if (count < 1_200) delay(60)
+            } while (count < 1_200)
+            sumX.toFloat() / count to sumY.toFloat() / count
+        }
+
+        delay(180)
+        val rest = pupils()
+        tap(x(.05f), y(.273f))
+        delay(380)
+        val left = pupils()
+        tap(x(.95f), y(.273f))
+        delay(380)
+        val right = pupils()
+        tap(x(.547f), y(.88f))
+        delay(380)
+        val down = pupils()
+        log("Ojos · centro $rest · izquierda $left · derecha $right · abajo $down")
+        check(left.first < rest.first - 3f && right.first > rest.first + 3f && down.second > rest.second + 2f)
+        delay(4_200)
+        val returned = pupils()
+        check(kotlin.math.abs(returned.first - rest.first) < 1.5f && kotlin.math.abs(returned.second - rest.second) < 1.5f)
+        log("Mirada y regreso al centro confirmados")
     }
 
     private suspend fun verifyChirp(activity: MainActivity, description: String, ratio: Float) {
@@ -133,11 +235,7 @@ class RealCameraTest : Instrumentation() {
             val xy = IntArray(2)
             image.getLocationInWindow(xy)
             val rect = Rect(xy[0], xy[1], xy[0] + image.width, xy[1] + image.height)
-            val pixels = Bitmap.createBitmap(96, (96 / ratio).toInt(), Bitmap.Config.ARGB_8888)
-            val result = CompletableDeferred<Int>()
-            PixelCopy.request(activity.window, rect, pixels, { result.complete(it) }, Handler(Looper.getMainLooper()))
-            check(withTimeout(2_000) { result.await() } == PixelCopy.SUCCESS)
-            return pixels
+            return captureArea(activity, rect, 96, (96 / ratio).toInt())
         }
         delay(250)
         val first = frame()
@@ -158,23 +256,26 @@ class RealCameraTest : Instrumentation() {
         withTimeout(5_000) { vm.state.first { it.settingsLoaded } }
         check(!vm.state.value.settings.connectOnOpen && vm.state.value.status == ConnectionStatus.IDLE)
         awaitControl("ChirpLink")
-        awaitControl("Galería", click = true)
+        verifyGaze(activity)
+        val downloads = controlBounds("Descargar fotos")
+        tap(downloads.centerX(), downloads.centerY())
         awaitControl("No hay fotos que mostrar")
         awaitControl("Conectar cámara")
-        if (vm.state.value.settings.mascot) verifyChirp(activity, "Chirp olvidadiza", 640f / 616f)
+        verifyChirp(activity, "Chirp olvidadiza", 640f / 616f)
         log("Galería sin conexión confirmada")
         awaitControl("Descargas", click = true)
         withTimeout(10_000) {
             while (!galleryAction(label = "Ver galería") && !galleryAction(label = "Compartir")) delay(200)
         }
         check(!galleryAction(label = "No se pudieron consultar las descargas."))
-        if (vm.state.value.settings.mascot && galleryAction(label = "Aún no hay descargas")) {
+        if (galleryAction(label = "Aún no hay descargas")) {
             verifyChirp(activity, "Chirp dormida con su cámara", 560f / 495f)
         }
         log("Descargas locales confirmadas")
         awaitControl("Ajustes", click = true)
         awaitControl("Guardar en")
         awaitControl("Enlace automático")
+        check(!galleryAction(label = "Mascota") && !galleryAction(label = "Mensajes y animaciones"))
         awaitControl("Cámara", click = true)
         awaitControl("ChirpLink")
         log("Ajustes e inicio confirmados")
@@ -216,6 +317,34 @@ class RealCameraTest : Instrumentation() {
         vm.closePhoto()
     }
 
+    private suspend fun checkDates(vm: MainViewModel, first: AppUiState) {
+        val latest = first.objects.mapNotNull { it.captureDay }.maxOrNull() ?: error("Sin fechas")
+        val emptyDay = latest.plusDays(1)
+        vm.setFilter(GalleryFilter(day = emptyDay))
+        val empty = withTimeout(20_000) { vm.state.first { it.filter.day == emptyDay && !it.isLoadingObjects } }
+        check(empty.catalogError == null && empty.objects.isEmpty() && empty.days.older == latest)
+        val older = "Ir al día anterior con archivos"
+        val newer = "Ir al día siguiente con archivos"
+        awaitControl("Filtros de la galería", click = true)
+        awaitControl("Restablecer filtros", click = true)
+        awaitControl("Último día · ${latest.dayLabel()}", click = true)
+        awaitControl(latest.dayLabel())
+        awaitControl(older, click = true)
+        awaitControl(newer, click = true)
+        awaitControl(latest.dayLabel())
+        awaitControl(older, click = true)
+        withTimeout(10_000) { while (galleryAction(label = latest.dayLabel())) delay(100) }
+        check(vm.state.value.filter.day == emptyDay)
+        awaitControl("Aplicar", click = true)
+        val result = withTimeout(30_000) {
+            vm.state.first { it.filter.day != emptyDay && !it.isLoadingObjects }
+        }
+        val day = requireNotNull(result.filter.day)
+        check(day < latest && result.days.newer == latest && result.catalogError == null)
+        check(result.objects.isNotEmpty() && result.objects.all { it.captureDay == day })
+        log("Navegación de fechas confirmada · $latest → $day → $latest → $day · ${result.objects.size} fotos")
+    }
+
     private suspend fun runGallery(activity: MainActivity) {
         val app = (targetContext.applicationContext as NikonTransferApp).container
         val session = app.session
@@ -246,6 +375,11 @@ class RealCameraTest : Instrumentation() {
                     return@withTimeout
                 }
                 val first = vm.state.first { it.objects.isNotEmpty() && !it.isLoadingObjects && it.thumbnails.isNotEmpty() }
+                if (mode == "dates") {
+                    checkDates(vm, first)
+                    check(session.state.value == link)
+                    return@withTimeout
+                }
                 if (mode == "viewer") {
                     verifyViewer(vm, activity)
                     check(session.state.value == link)

@@ -32,12 +32,13 @@ import kotlinx.coroutines.flow.first
 @Composable
 internal fun GalleryScreen(
     state: AppUiState, grid: LazyGridState, rows: List<GalleryEntry>,
-    connect: () -> Unit, setFilter: (GalleryFilter) -> Unit, loadThumbnail: (CameraObject) -> Unit,
+    connect: () -> Unit, setFilter: (GalleryFilter) -> Unit,
+    previewDates: suspend (GalleryFilter) -> FilterDates, loadThumbnail: (CameraObject) -> Unit,
     openPhoto: (CameraObject) -> Unit, toggleSelection: (UInt) -> Unit, download: () -> Unit, more: () -> Unit
 ) {
     val connected = state.connected
     if (!connected && !state.status.connecting) {
-        OfflineGallery(state.settings.mascot, connect)
+        OfflineGallery(connect)
         return
     }
     val view = LocalView.current
@@ -133,7 +134,6 @@ internal fun GalleryScreen(
                             state.unreadable > 0 -> "Ninguna de las calificaciones disponibles coincide con tu búsqueda."
                             else -> "Prueba con otro formato, fecha o calificación."
                         },
-                        mascot = state.settings.mascot,
                         modifier = content
                     )
                     ChirpButton("Cambiar filtros") { filters = true }
@@ -180,9 +180,7 @@ internal fun GalleryScreen(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     GalleryMenu("Formato", next.kind, formats, Modifier.fillMaxWidth()) { next = next.copy(kind = it) }
                     GalleryMenu("Estrellas", next.stars, starChoices, Modifier.fillMaxWidth()) { next = next.copy(stars = it) }
-                    GalleryDatePicker(next.day, rows.firstOrNull()?.day,
-                        if (next.day == state.filter.day && next.kind == state.filter.kind) state.days
-                        else com.nikoneasy.ptpip.DayNavigation()) { next = next.copy(day = it) }
+                    GalleryDatePicker(next, previewDates) { next = next.copy(day = it) }
                     TextButton(onClick = { next = GalleryFilter() }) { Text("Restablecer filtros") }
                 }
             },
@@ -274,12 +272,11 @@ private fun GalleryTile(item: CameraObject, thumbnail: ByteArray?, selected: Boo
 }
 
 @Composable
-private fun OfflineGallery(mascot: Boolean, connect: () -> Unit) {
+private fun OfflineGallery(connect: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         ChirpEmptyState(
             title = "No hay fotos que mostrar",
             message = "Conecta tu cámara para transferir y ver tus fotos aquí.",
-            mascot = mascot,
             illustration = ChirpIllustration.FORGETFUL,
             modifier = Modifier.weight(1f)
         )

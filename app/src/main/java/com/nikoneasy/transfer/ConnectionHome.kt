@@ -95,13 +95,11 @@ internal fun InfoDialog(title: String, description: String, close: () -> Unit) {
 }
 
 @Composable
-internal fun ConnectionGuide(mascot: Boolean, settings: () -> Unit, connect: () -> Unit, diagnostics: () -> Unit) {
+internal fun ConnectionGuide(settings: () -> Unit, connect: () -> Unit, diagnostics: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (mascot) {
-            ChirpMessage("¡Chirp! Así puedes conectar tu Nikon D5600.", Modifier.fillMaxWidth())
-            ChirpPortrait(Modifier.size(144.dp))
-        }
+        ChirpMessage("¡Chirp! Así puedes conectar tu Nikon D5600.", Modifier.fillMaxWidth())
+        ChirpPortrait(Modifier.size(144.dp))
         listOf(
             "En la cámara, abre Configuración → Wi‑Fi → Establecer conexión Wi‑Fi.",
             "En Ajustes, toca Nikon D5600 y guarda el nombre de la red y la contraseña que muestra la cámara.",

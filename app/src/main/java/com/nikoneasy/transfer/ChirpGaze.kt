@@ -117,8 +117,9 @@ internal fun InteractiveChirp(gaze: ChirpGaze, modifier: Modifier) {
     }) {
         val width = constraints.maxWidth.coerceIn(1, 1278)
         // Decode directly at the size of the portrait instead of keeping five full-size bitmaps.
-        val artwork by produceState<ChirpLayers?>(null, resources, width) {
-            value = withContext(Dispatchers.IO) {
+        var artwork by remember(resources, width) { mutableStateOf<ChirpLayers?>(null) }
+        LaunchedEffect(resources, width) {
+            artwork = withContext(Dispatchers.IO) {
                 fun layer(id: Int) = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resources, id)) { decoder, _, _ ->
                     decoder.setTargetSize(width, (width / ART_RATIO).roundToInt())
                 }.asImageBitmap()
