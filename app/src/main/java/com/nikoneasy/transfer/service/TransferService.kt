@@ -29,9 +29,21 @@ import kotlinx.coroutines.launch
 import com.nikoneasy.ptpip.Catalog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 
-data class TransferProgress(val message: String = "", val active: Boolean = false, val percent: Int = 0)
+enum class TransferStage(val active: Boolean = false) {
+    IDLE, PREPARING(true), CHECKING(true), PHOTO(true), VIDEO(true),
+    COMPLETE, EMPTY, INCOMPLETE, CANCELLED, INTERRUPTED
+}
+
+data class TransferProgress(
+    val stage: TransferStage = TransferStage.IDLE,
+    val message: String = "",
+    val percent: Int = 0
+) {
+    val active get() = stage.active
+}
 
 class TransferService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -50,7 +62,7 @@ class TransferService : Service() {
         if (intent?.action == ACTION_CANCEL) {
             ConnectionLog.add("Cancelación de descargas solicitada")
             val container = (application as NikonTransferApp).container
-            current.value = TransferProgress("Transferencia cancelada")
+            current.value = TransferProgress(TransferStage.CANCELLED, "Transferencia cancelada")
             queue.clear()
             job?.cancel()
             if (reading) container.session.recover(container.session.state.value.generation)
@@ -61,7 +73,7 @@ class TransferService : Service() {
         queue.addLast(intent)
         if (job?.isActive != true) {
             completed = 0
-            current.value = TransferProgress("Preparando descargas…", true)
+            current.value = TransferProgress(TransferStage.PREPARING, "Preparando descargas…")
             startForeground(NOTIFICATION_ID, notification("Preparando descargas…", 0))
             job = scope.launch {
                 var notify = false
@@ -84,13 +96,13 @@ class TransferService : Service() {
                     }
                 }
                 val result = when {
-                    failed -> "Transferencia incompleta · $completed archivos disponibles"
-                    completed == 0 -> "No hay coincidencias con estos filtros"
-                    completed == 1 -> "1 archivo disponible en el teléfono"
-                    else -> "$completed archivos disponibles en el teléfono"
+                    failed -> TransferProgress(TransferStage.INCOMPLETE, "Transferencia incompleta · $completed archivos disponibles")
+                    completed == 0 -> TransferProgress(TransferStage.EMPTY, "No hay coincidencias con estos filtros")
+                    completed == 1 -> TransferProgress(TransferStage.COMPLETE, "1 archivo disponible en el teléfono")
+                    else -> TransferProgress(TransferStage.COMPLETE, "$completed archivos disponibles en el teléfono")
                 }
-                current.value = TransferProgress(result)
-                if (notify && completed > 0) notifyResult(result)
+                current.value = result
+                if (notify && completed > 0) notifyResult(result.message)
                 stopSelf()
             }
         }
@@ -112,7 +124,7 @@ class TransferService : Service() {
             val day = intent.getStringExtra(EXTRA_DAY)?.let(LocalDate::parse)
             val catalog = Catalog(day)
             val device = container.session.state.value.device ?: error("Sin cámara")
-            current.value = TransferProgress("Consultando la cámara…", true)
+            current.value = TransferProgress(TransferStage.CHECKING, "Consultando la cámara…")
             catalog.refresh(client.storageIds().associateWith { client.handles(it, kind) })
             catalog.visit(client::metadata) { item ->
                 coroutineContext.ensureActive()
@@ -153,7 +165,7 @@ class TransferService : Service() {
         val container = (application as NikonTransferApp).container
         val session = container.session
         val item = request.item
-        var previousPercent = -1
+        val stage = if (item.kind == ObjectKind.VIDEO) TransferStage.VIDEO else TransferStage.PHOTO
         var retries = 0
         while (true) {
             coroutineContext.ensureActive()
@@ -166,11 +178,17 @@ class TransferService : Service() {
                 // Handles may be reassigned between sessions. Never publish a different file.
                 if (container.client.metadata(item.handle) != item) error("El archivo cambió en la tarjeta")
                 ConnectionLog.add("Inicio de descarga · ${item.kind} · ${item.size} bytes")
+                var previousPercent = -1
+                current.value = TransferProgress(stage, item.fileName)
                 container.mediaStore.download(container.client, item, request.destination) { done, total ->
                     val percent = if (total > 0) ((done * 100) / total).toInt() else 0
                     if (percent != previousPercent) {
                         previousPercent = percent
-                        current.value = TransferProgress("${item.fileName} · $percent %", true, percent)
+                        // A late progress callback must not replace the cancellation notice.
+                        current.update { progress ->
+                            if (!progress.active) progress
+                            else TransferProgress(stage, "${item.fileName} · $percent %", percent)
+                        }
                         getSystemService(NotificationManager::class.java).notify(
                             NOTIFICATION_ID, notification(item.fileName, percent)
                         )
@@ -192,7 +210,7 @@ class TransferService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
-        if (current.value.active) current.value = TransferProgress("Transferencia interrumpida")
+        if (current.value.active) current.value = TransferProgress(TransferStage.INTERRUPTED, "Transferencia interrumpida")
         super.onDestroy()
     }
     override fun onBind(intent: Intent?): IBinder? = null

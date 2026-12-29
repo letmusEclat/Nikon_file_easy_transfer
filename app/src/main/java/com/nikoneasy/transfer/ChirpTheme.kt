@@ -25,7 +25,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextAlign
@@ -194,9 +197,19 @@ internal fun ChirpButton(label: String, enabled: Boolean = true, onClick: () -> 
 
 @Composable
 internal fun ChirpMessage(message: String, modifier: Modifier = Modifier) {
-    Text(message, modifier.background(Color.White, RoundedCornerShape(16.dp))
+    Text(message, modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        .background(Color.White, RoundedCornerShape(16.dp))
         .padding(horizontal = 14.dp, vertical = 10.dp), color = Night, fontSize = 14.sp,
         lineHeight = 18.sp, textAlign = TextAlign.Center)
+}
+
+@Composable
+internal fun ChirpStatusRow(message: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChirpPortrait(Modifier.size(56.dp))
+        ChirpMessage(message, Modifier.weight(1f))
+    }
 }
 
 @Composable

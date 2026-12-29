@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nikoneasy.transfer.service.TransferService
 import com.nikoneasy.transfer.storage.PhoneMedia
 import com.nikoneasy.transfer.storage.chirpDownloads
@@ -33,9 +34,9 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun DownloadsScreen(gallery: () -> Unit) {
+internal fun DownloadsScreen(chirpMessage: String, gallery: () -> Unit) {
     val context = LocalContext.current
-    val progress by TransferService.progress.collectAsState()
+    val progress by TransferService.progress.collectAsStateWithLifecycle()
     var failed by remember { mutableStateOf(false) }
     val media by remember(context) {
         context.contentResolver.chirpDownloads(context.packageName).catch {
@@ -60,11 +61,10 @@ internal fun DownloadsScreen(gallery: () -> Unit) {
     }
     androidx.activity.compose.BackHandler(enabled = selecting) { selecting = false; chosen = emptySet() }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (progress.active || files.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ChirpPortrait(Modifier.size(64.dp))
-            ChirpMessage(if (progress.active) "¡Chirp! Estoy guardando tus archivos."
-                else "Ya están en tu celular.", Modifier.weight(1f))
+        if (progress.active || files.isNotEmpty()) {
+            ChirpStatusRow(chirpMessage, Modifier.padding(top = 8.dp))
+        } else if (media != null && !failed) {
+            ChirpMessage(chirpMessage, Modifier.fillMaxWidth())
         }
         if (progress.active || progress.message.isNotEmpty()) {
             Column {

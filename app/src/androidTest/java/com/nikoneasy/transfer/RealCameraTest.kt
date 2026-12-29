@@ -256,6 +256,7 @@ class RealCameraTest : Instrumentation() {
         withTimeout(5_000) { vm.state.first { it.settingsLoaded } }
         check(!vm.state.value.settings.connectOnOpen && vm.state.value.status == ConnectionStatus.IDLE)
         awaitControl("ChirpLink")
+        awaitControl("Estamos sin conexión.")
         verifyGaze(activity)
         val downloads = controlBounds("Descargar fotos")
         tap(downloads.centerX(), downloads.centerY())
@@ -362,6 +363,7 @@ class RealCameraTest : Instrumentation() {
                 if (mode == "navigation") {
                     awaitControl("Volver al inicio", click = true)
                     awaitControl("Descargar fotos")
+                    awaitControl("¡Estamos conectados!")
                     log("Flecha de regreso confirmada")
                     awaitControl("Descargar fotos", click = true)
                     awaitControl("Filtros de la galería")

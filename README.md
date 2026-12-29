@@ -4,13 +4,15 @@ Aplicación Android nativa y ligera para explorar y transferir fotografías desd
 
 ## Estado
 
-La versión 0.1.21 conecta el teléfono al punto de acceso Wi-Fi de la cámara, abre la sesión PTP/IP y entra automáticamente en la galería de miniaturas con selección múltiple. Muestra primero las tomas más recientes y añade grupos de hasta 30 archivos al desplazarte. Las instalaciones nuevas guardan fotos en `Pictures/ChirpLink` y vídeos en `DCIM/ChirpLink`. Si ya elegiste otra ubicación se conserva esa preferencia. El servicio en primer plano comprueba la longitud de cada archivo antes de publicarlo.
+La versión 0.1.22 conecta el teléfono al punto de acceso Wi-Fi de la cámara, abre la sesión PTP/IP y entra automáticamente en la galería de miniaturas con selección múltiple. Muestra primero las tomas más recientes y añade grupos de hasta 30 archivos al desplazarte. Las instalaciones nuevas guardan fotos en `Pictures/ChirpLink` y vídeos en `DCIM/ChirpLink`. Si ya elegiste otra ubicación se conserva esa preferencia. El servicio en primer plano comprueba la longitud de cada archivo antes de publicarlo.
 
 Mientras la app está visible, una consulta ligera de almacenamiento mantiene activa la sesión en las pausas. La pantalla se mantiene encendida al explorar la galería conectada. Si se interrumpe la sesión, la app intenta recuperar primero PTP sobre el enlace Wi-Fi disponible. La reconexión automática se puede desactivar en Ajustes. Un archivo interrumpido vuelve a empezar desde el primer byte y se reintenta hasta dos veces.
 
 ## Conectar la cámara
 
 La pantalla inicial lleva el encabezado **ChirpLink**. El nombre instalado sigue siendo **Nikon Easy Transfer**.
+
+Chirp te avisa cuando busca la Nikon, se conecta, pierde la conexión o intenta recuperarla. Durante una transferencia distingue entre fotos y vídeos. El bocadillo muestra el estado actual y los avisos temporales informan del resultado. En **Descargas** puedes consultar el archivo, el porcentaje y el resultado de la última transferencia.
 
 1. En la D5600, abre **Configuración → Wi‑Fi → Establecer conexión Wi‑Fi**.
 2. En **Ajustes → Nikon D5600** escribe el nombre de red y la contraseña que aparecen en la cámara. Pulsa **Guardar y conectar**.

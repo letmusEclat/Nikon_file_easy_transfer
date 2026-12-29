@@ -12,8 +12,8 @@ android {
         applicationId = "com.nikoneasy.transfer"
         minSdk = 29
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.1.21"
+        versionCode = 23
+        versionName = "0.1.22"
         testInstrumentationRunner = "com.nikoneasy.transfer.RealCameraTest"
     }
 
@@ -41,6 +41,8 @@ kotlin {
     }
 }
 
+tasks.withType<Test>().configureEach { useJUnitPlatform() }
+
 dependencies {
     implementation(project(":ptpip-core"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
@@ -55,5 +57,6 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation(kotlin("test-junit5"))
 }
 

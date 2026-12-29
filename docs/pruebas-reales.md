@@ -93,9 +93,9 @@ Con una tarjeta ordenada con al menos dos días de JPEG, `.\tools\Test-NikonDevi
 
 Para la revisión manual, con la cámara conectada abre la galería y selecciona un día sin fotos. Vuelve a **Filtros**, pulsa **Restablecer filtros** y **Último día**. Con una tarjeta de varios días, pulsa la flecha izquierda dos veces y la derecha una vez sin aplicar los pasos intermedios. Comprueba que cambia la fecha y que **Cancelar** vuelve al filtro inicial. Repite y pulsa **Aplicar** para ver solo las fotos de la fecha elegida. En el registro de conexión, las líneas «Fechas» indican los días vecinos y el número de lecturas de metadatos.
 
-## Prueba de las vistas en 0.1.19
+## Prueba de las vistas en 0.1.22
 
-Con el APK de la aplicación y el de instrumentación instalados, deja el teléfono desbloqueado y desactiva **Conectar al abrir la app**. Ejecuta `.\tools\Test-NikonDevice.ps1 -Mode screens` con la Nikon desconectada. La prueba recorre las cuatro pestañas. Con las animaciones de Android activadas, toca a la izquierda, a la derecha y debajo de los ojos de Chirp en Cámara. Comprueba en los píxeles de la pantalla que las pupilas se desplazan hacia el toque y vuelven al centro después de cuatro segundos. Toca «Descargar fotos» y verifica que se abre la galería sin conexión. Comprueba que la ardilla olvidadiza aparece en Galería sin conexión y la ardilla dormida en Descargas si está vacía. Verifica la descripción y las proporciones de cada imagen y comprueba que Ajustes ya no ofrece la opción de ocultar a Chirp. Cuando Android permite animaciones, compara en memoria varios fotogramas del área de la ardilla y exige que cambie la imagen y que el GIF esté en bucle. No guarda capturas ni inicia envíos o descargas. Los modos `navigation`, `gallery` y `viewer` usan la cámara física.
+Con el APK de la aplicación y el de instrumentación instalados, deja el teléfono desbloqueado y desactiva **Conectar al abrir la app**. Ejecuta `.\tools\Test-NikonDevice.ps1 -Mode screens` con la Nikon desconectada. La prueba recorre las cuatro pestañas y confirma que Chirp dice «Estamos sin conexión.» al iniciar. Con las animaciones de Android activadas, toca a la izquierda, a la derecha y debajo de los ojos de Chirp en Cámara. Comprueba en los píxeles de la pantalla que las pupilas se desplazan hacia el toque y vuelven al centro después de cuatro segundos. Toca «Descargar fotos» y verifica que se abre la galería sin conexión. Comprueba que la ardilla olvidadiza aparece en Galería sin conexión y la ardilla dormida en Descargas si está vacía. Verifica la descripción y las proporciones de cada imagen y comprueba que Ajustes ya no ofrece la opción de ocultar a Chirp. Cuando Android permite animaciones, compara en memoria varios fotogramas del área de la ardilla y exige que cambie la imagen y que el GIF esté en bucle. No guarda capturas ni inicia envíos o descargas. Los modos `navigation`, `gallery` y `viewer` usan la cámara física.
 
 ## Ejecución en Windows
 
@@ -119,6 +119,10 @@ Para comprobar la cancelación manual, inicia una búsqueda, pulsa **Cancelar y 
 La prueba predeterminada recorre la primera página de hasta 30 archivos compatibles, omite carpetas y solicita una miniatura y el primer JPEG o NEF de hasta 64 MiB. Cuenta los bytes recibidos y vuelve a consultar los metadatos en la misma sesión. El mensaje «Fin de la prueba · cierre solicitado» indica una desconexión intencionada. La instrumentación descarta los bytes, deja la tarjeta intacta y no comprueba el contenido byte por byte. La interfaz y la publicación con MediaStore requieren una prueba aparte.
 
 El script solo acepta resultados de la ejecución actual. Devuelve 0 si se confirma la D5600, la longitud y la consulta posterior, 1 si falla y 2 si la salida es insuficiente.
+
+## Avisos de Chirp
+
+Al conectar la D5600, comprueba que la galería muestra «¡Estamos conectados!» y que el aviso desaparece. En Cámara, el bocadillo sigue indicando la conexión. Durante una descarga de fotos debe aparecer «Descargando foticos…» y el porcentaje se actualiza por separado. Con un vídeo debe aparecer «Descargando vídeo…». Al finalizar o cancelar, comprueba que el resultado se anuncia una sola vez y que el contador de archivos permanece en Descargas hasta cerrarlo.
 
 ## Comprobar la búsqueda por formato y día
 

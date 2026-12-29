@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 internal fun ConnectionHome(
     state: AppUiState,
     gaze: ChirpGaze?,
+    chirpMessage: String,
     connect: () -> Unit,
     disconnect: () -> Unit,
     update: (CameraSettings) -> Unit,
@@ -52,13 +53,7 @@ internal fun ConnectionHome(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (gaze != null) {
-            ChirpMessage(when {
-                newCount == 1 && allPhotos -> "¡Chirp! Tienes una foto nueva."
-                newCount != null && newCount > 0 && allPhotos -> "¡Chirp! Tienes $newCount fotos nuevas."
-                connected -> "¡Chirp! Tu cámara está lista."
-                failed -> "¡Chirp! Vamos a intentarlo de nuevo."
-                else -> "¡Chirp!~ Estaré contigo para volar alto juntos."
-            }, Modifier.fillMaxWidth())
+            ChirpMessage(chirpMessage, Modifier.fillMaxWidth())
             InteractiveChirp(gaze, Modifier.widthIn(max = 210.dp).fillMaxWidth())
         }
         if (failed) Text(state.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
@@ -95,10 +90,10 @@ internal fun InfoDialog(title: String, description: String, close: () -> Unit) {
 }
 
 @Composable
-internal fun ConnectionGuide(settings: () -> Unit, connect: () -> Unit, diagnostics: () -> Unit) {
+internal fun ConnectionGuide(chirpMessage: String, settings: () -> Unit, connect: () -> Unit, diagnostics: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ChirpMessage("¡Chirp! Así puedes conectar tu Nikon D5600.", Modifier.fillMaxWidth())
+        ChirpMessage(chirpMessage, Modifier.fillMaxWidth())
         ChirpPortrait(Modifier.size(144.dp))
         listOf(
             "En la cámara, abre Configuración → Wi‑Fi → Establecer conexión Wi‑Fi.",

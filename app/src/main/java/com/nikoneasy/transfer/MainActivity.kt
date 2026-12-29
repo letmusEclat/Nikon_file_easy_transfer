@@ -110,15 +110,16 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
     val secondary = tab == Destination.EVENTS || tab == Destination.GUIDE
     val offlineGallery = tab == Destination.GALLERY && !state.connected && !state.status.connecting
     val gaze = rememberChirpGaze(tab == Destination.CONNECT && !searching)
+    val chirp = rememberChirpStatus(state.status)
     MaterialTheme(colorScheme = chirpColors(), typography = ChirpType) {
         Surface(Modifier.fillMaxSize(), color = Night, contentColor = Color.White) {
             Column(Modifier.fillMaxSize().chirpTouches(gaze, MaterialTheme.colorScheme.primary).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Column(Modifier.weight(1f).fillMaxWidth()
                     .then(if (!searching && !secondary) Modifier.chirpBackdrop(tab, MaterialTheme.colorScheme.primary) else Modifier)) {
-                    if (searching) CameraSearch(state, backToHome)
+                    if (searching) CameraSearch(state, chirp.message, backToHome)
                     else if (secondary) {
                         BackHeader(tab.label, "Volver", backToHome)
-                        if (tab == Destination.GUIDE) ConnectionGuide(
+                        if (tab == Destination.GUIDE) ConnectionGuide(chirp.message,
                             { tab = Destination.SETTINGS }, start, { navigate(Destination.EVENTS) })
                         else DiagnosticsScreen(state)
                     } else {
@@ -126,7 +127,7 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
                             if (tab == Destination.GALLERY && !offlineGallery) backToHome else null)
                         Box(Modifier.weight(1f)) {
                             when (tab) {
-                                Destination.CONNECT -> ConnectionHome(state, gaze, start, viewModel::disconnect,
+                                Destination.CONNECT -> ConnectionHome(state, gaze, chirp.message, start, viewModel::disconnect,
                                     viewModel::updateSettings, {
                                         viewModel.downloadAll(context)
                                         navigate(Destination.DOWNLOADS)
@@ -137,7 +138,7 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
                                         viewModel.downloadSelected(context)
                                         navigate(Destination.DOWNLOADS)
                                     }, { viewModel.loadObjects(more = true) })
-                                Destination.DOWNLOADS -> DownloadsScreen { navigate(Destination.GALLERY) }
+                                Destination.DOWNLOADS -> DownloadsScreen(chirp.message) { navigate(Destination.GALLERY) }
                                 Destination.SETTINGS -> SettingsScreen(state, viewModel::updateSettings,
                                     { viewModel.clearThumbnailCache() }, start, viewModel::disconnect, navigate)
                                 else -> Unit
@@ -145,6 +146,13 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
                         }
                     }
                 }
+                // A successful connection immediately leaves the radar for the gallery.
+                val inline = when (tab) {
+                    Destination.CONNECT -> !(state.openGalleryOnConnect && state.connected)
+                    Destination.GUIDE, Destination.DOWNLOADS -> true
+                    else -> false
+                }
+                ChirpSnackbar(chirp, inline)
                 if (!searching && !secondary) ChirpNavigation(tab, navigate)
             }
         }
