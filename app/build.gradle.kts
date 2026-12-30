@@ -12,8 +12,8 @@ android {
         applicationId = "com.nikoneasy.transfer"
         minSdk = 29
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.1.22"
+        versionCode = 25
+        versionName = "0.1.24"
         testInstrumentationRunner = "com.nikoneasy.transfer.RealCameraTest"
     }
 

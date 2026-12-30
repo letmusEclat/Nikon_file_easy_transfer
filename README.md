@@ -4,7 +4,7 @@ Aplicación Android nativa y ligera para explorar y transferir fotografías desd
 
 ## Estado
 
-La versión 0.1.22 conecta el teléfono al punto de acceso Wi-Fi de la cámara, abre la sesión PTP/IP y entra automáticamente en la galería de miniaturas con selección múltiple. Muestra primero las tomas más recientes y añade grupos de hasta 30 archivos al desplazarte. Las instalaciones nuevas guardan fotos en `Pictures/ChirpLink` y vídeos en `DCIM/ChirpLink`. Si ya elegiste otra ubicación se conserva esa preferencia. El servicio en primer plano comprueba la longitud de cada archivo antes de publicarlo.
+La versión 0.1.24 conecta el teléfono al punto de acceso Wi-Fi de la cámara, abre la sesión PTP/IP y entra automáticamente en la galería de miniaturas con selección múltiple. Muestra primero las tomas más recientes y añade grupos de hasta 30 archivos al desplazarte. Las instalaciones nuevas guardan fotos en `Pictures/ChirpLink` y vídeos en `DCIM/ChirpLink`. Si ya elegiste otra ubicación se conserva esa preferencia. El servicio en primer plano comprueba la longitud de cada archivo antes de publicarlo.
 
 Mientras la app está visible, una consulta ligera de almacenamiento mantiene activa la sesión en las pausas. La pantalla se mantiene encendida al explorar la galería conectada. Si se interrumpe la sesión, la app intenta recuperar primero PTP sobre el enlace Wi-Fi disponible. La reconexión automática se puede desactivar en Ajustes. Un archivo interrumpido vuelve a empezar desde el primer byte y se reintenta hasta dos veces.
 
@@ -16,7 +16,7 @@ Chirp te avisa cuando busca la Nikon, se conecta, pierde la conexión o intenta 
 
 1. En la D5600, abre **Configuración → Wi‑Fi → Establecer conexión Wi‑Fi**.
 2. En **Ajustes → Nikon D5600** escribe el nombre de red y la contraseña que aparecen en la cámara. Pulsa **Guardar y conectar**.
-3. Si ya guardaste la red, pulsa **Conectar a la cámara** en el inicio o **Conectar cámara** en Galería. La app solicita a Android la red configurada. Acepta el diálogo del sistema si aparece.
+3. Si ya guardaste la red, pulsa **Buscar** desde Cámara, Galería o la guía de conexión. La app solicita a Android la red configurada. Acepta el diálogo del sistema si aparece.
 4. Mientras aparece el radar, la flecha, el gesto Atrás o **Cancelar y volver** detienen la búsqueda. Si la conexión tarda más de 60 segundos, la app vuelve al inicio con un aviso.
 5. Cuando la cámara confirme la sesión, se abrirá la galería. La flecha o el gesto Atrás vuelven al inicio y conservan la conexión. Pulsa **Descargar fotos** para volver a entrar o **Desconectar** para finalizar.
 
@@ -25,7 +25,7 @@ El indicador de conexión del encabezado y **Ajustes → Ayuda → Actividad y d
 ## Las cuatro pestañas
 
 - **Cámara** muestra a Chirp, que parpadea y mira hacia el punto que tocas. Tras cuatro segundos sin tocar la pantalla vuelve a mirar al frente. Esta pestaña muestra la conexión y las fotos nuevas entre las que ya cargó la galería. Comprueba nombre y tamaño contra los archivos guardados por la aplicación. **Descargar todo** requiere confirmación y recorre el filtro activo, incluidas las páginas pendientes. Disparo remoto y Live View quedan identificados como funciones no disponibles.
-- **Galería** muestra tres columnas. Toca una foto para verla, mantén pulsada una miniatura o usa su círculo para seleccionarla. La barra inferior permite descargar la selección. Sin cámara, la ardilla olvidadiza aparece sobre «No hay fotos que mostrar» y el botón «Conectar cámara». La ardilla dormida acompaña las búsquedas sin resultados, la tarjeta vacía y la pantalla de Descargas sin archivos. La animación se repite mientras la vista está activa. Si Android desactiva las animaciones se muestra una imagen fija del GIF.
+- **Galería** muestra tres columnas. Toca una foto para verla, mantén pulsada una miniatura o usa su círculo para seleccionarla. La barra inferior permite descargar la selección. Sin cámara, la ardilla olvidadiza aparece sobre «No hay fotos que mostrar» y el botón «Buscar». La ardilla dormida acompaña las búsquedas sin resultados, la tarjeta vacía y la pantalla de Descargas sin archivos. La animación se repite mientras la vista está activa. Si Android desactiva las animaciones se muestra una imagen fija del GIF.
 - **Descargas** agrupa por fecha de guardado los originales que la aplicación ha publicado en el teléfono. Sigue disponible sin la Nikon. Toca un archivo para abrirlo o pulsa **Compartir**, elige los archivos y confirma para abrir el selector de Android. El indicador de progreso permite cancelar las descargas en curso.
 - **Ajustes** configura la conexión, el álbum, las notificaciones de finalización y el enlace al abrir la app. La notificación de progreso del servicio se gestiona por separado. Solo se transfieren originales. En **Guardar en** también puedes limpiar la caché. La ayuda contiene la guía de conexión.
 

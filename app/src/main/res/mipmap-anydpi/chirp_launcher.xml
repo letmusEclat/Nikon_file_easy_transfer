@@ -4,6 +4,6 @@
         <inset android:drawable="@drawable/chirp_mascot" android:inset="13%" />
     </foreground>
     <monochrome>
-        <inset android:drawable="@drawable/chirp_downloads" android:inset="16%" />
+        <inset android:drawable="@drawable/chirp_mascot_mono" android:inset="16%" />
     </monochrome>
 </adaptive-icon>

@@ -105,7 +105,7 @@ class CameraSession(private val wifi: CameraWifiConnector, private val client: D
             val current = link.value
             if (current.generation == generation && current.status.connecting) {
                 ConnectionLog.add("Tiempo de conexión agotado · ${current.status}")
-                stop(ConnectionStatus.ERROR, "La cámara no respondió en 60 s. Reactiva su Wi-Fi y vuelve a buscar.")
+                stop(ConnectionStatus.ERROR, "La cámara no respondió en 60 s. Reactiva su Wi-Fi y pulsa «Buscar».")
             }
         }
         connection = scope.launch {

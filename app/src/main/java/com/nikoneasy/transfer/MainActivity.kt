@@ -116,10 +116,10 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
             Column(Modifier.fillMaxSize().chirpTouches(gaze, MaterialTheme.colorScheme.primary).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Column(Modifier.weight(1f).fillMaxWidth()
                     .then(if (!searching && !secondary) Modifier.chirpBackdrop(tab, MaterialTheme.colorScheme.primary) else Modifier)) {
-                    if (searching) CameraSearch(state, chirp.message, backToHome)
+                    if (searching) CameraSearch(state, chirp, backToHome)
                     else if (secondary) {
                         BackHeader(tab.label, "Volver", backToHome)
-                        if (tab == Destination.GUIDE) ConnectionGuide(chirp.message,
+                        if (tab == Destination.GUIDE) ConnectionGuide(chirp,
                             { tab = Destination.SETTINGS }, start, { navigate(Destination.EVENTS) })
                         else DiagnosticsScreen(state)
                     } else {
@@ -138,7 +138,7 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
                                         viewModel.downloadSelected(context)
                                         navigate(Destination.DOWNLOADS)
                                     }, { viewModel.loadObjects(more = true) })
-                                Destination.DOWNLOADS -> DownloadsScreen(chirp.message) { navigate(Destination.GALLERY) }
+                                Destination.DOWNLOADS -> DownloadsScreen(chirp) { navigate(Destination.GALLERY) }
                                 Destination.SETTINGS -> SettingsScreen(state, viewModel::updateSettings,
                                     { viewModel.clearThumbnailCache() }, start, viewModel::disconnect, navigate)
                                 else -> Unit

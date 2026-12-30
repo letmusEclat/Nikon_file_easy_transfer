@@ -11,6 +11,15 @@ class ChirpStatusTest {
     private val ready = idle.copy(connection = ConnectionStatus.CONNECTED)
     private val photo = ready.copy(transfer = TransferStage.PHOTO)
 
+    @Test fun fullAvatarIsOnlyUsedWhileSearchingForTheCamera() {
+        val searching = idle.copy(connection = ConnectionStatus.SEARCHING_WIFI)
+        assertEquals("Estoy buscando tu Nikon…", searching.message)
+        assertEquals(listOf(ConnectionStatus.SEARCHING_WIFI), ConnectionStatus.entries.filter {
+            idle.copy(connection = it).showFullAvatar
+        })
+        assertEquals(false, ready.copy(transfer = TransferStage.CHECKING).showFullAvatar)
+    }
+
     @Test fun connectionFollowsTheCamera() {
         assertEquals("Estamos sin conexión.", idle.message)
         assertEquals("¡Estamos conectados!", ready.announcementAfter(idle))

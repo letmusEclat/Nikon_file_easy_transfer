@@ -46,7 +46,7 @@ internal fun ChirpSnackbar(status: ChirpStatus, inline: Boolean) {
             }
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChirpPortrait(Modifier.size(40.dp))
+                ChirpPortrait(status, Modifier.size(40.dp))
                 Text(data.visuals.message, style = MaterialTheme.typography.bodyMedium)
             }
         }

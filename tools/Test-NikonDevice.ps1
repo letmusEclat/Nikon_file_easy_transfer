@@ -24,7 +24,9 @@ $results = @(& $Adb @target shell am instrument -w -e mode $Mode $runner | ForEa
 if ($LASTEXITCODE -ne 0) { throw 'ADB se interrumpio. Resultado inconcluso.' }
 if ($results -match 'FALLO|INSTRUMENTATION_FAILED|Process crashed') { exit 1 }
 $passed = if ($Mode -eq "screens") {
-    ($results -match 'Galer.a sin conexi.n confirmada') -and ($results -match 'Descargas locales confirmadas') -and ($results -match 'Ajustes e inicio confirmados')
+    $yellow = @($results -match '#F6E04D.*=[1-9][0-9]* .*=[1-9][0-9]*\s*$')
+    ($yellow.Count -eq 4) -and ($results -match 'Galer.a sin conexi.n confirmada') -and
+        ($results -match 'Descargas locales confirmadas') -and ($results -match 'Ajustes e inicio confirmados')
 } elseif ($Mode -eq "viewer") {
     ($results -match 'Avance en visor confirmado') -and ($results -match 'Regreso a la primera foto en alta calidad confirmado')
 } elseif ($Mode -eq "navigation") {

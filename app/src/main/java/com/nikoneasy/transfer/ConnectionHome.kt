@@ -68,7 +68,7 @@ internal fun ConnectionHome(
             ChirpButton("Descargar todo") { confirmAll = true }
             TextButton(onClick = disconnect) { Text("Desconectar") }
         } else {
-            ChirpButton(if (failed) "Volver a buscar" else "Conectar a la cámara", onClick = connect)
+            SearchCameraButton(connect)
             TextButton(onClick = { navigate(Destination.GUIDE) }) { Text("Guía de conexión") }
         }
     }
@@ -90,11 +90,11 @@ internal fun InfoDialog(title: String, description: String, close: () -> Unit) {
 }
 
 @Composable
-internal fun ConnectionGuide(chirpMessage: String, settings: () -> Unit, connect: () -> Unit, diagnostics: () -> Unit) {
+internal fun ConnectionGuide(chirp: ChirpStatus, settings: () -> Unit, connect: () -> Unit, diagnostics: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ChirpMessage(chirpMessage, Modifier.fillMaxWidth())
-        ChirpPortrait(Modifier.size(144.dp))
+        ChirpMessage(chirp.message, Modifier.fillMaxWidth())
+        ChirpPortrait(chirp, Modifier.size(144.dp))
         listOf(
             "En la cámara, abre Configuración → Wi‑Fi → Establecer conexión Wi‑Fi.",
             "En Ajustes, toca Nikon D5600 y guarda el nombre de la red y la contraseña que muestra la cámara.",
@@ -105,7 +105,7 @@ internal fun ConnectionGuide(chirpMessage: String, settings: () -> Unit, connect
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        ChirpButton("Conectar a la cámara", onClick = connect)
+        SearchCameraButton(connect)
         TextButton(onClick = settings) { Text("Abrir ajustes de conexión") }
         TextButton(onClick = diagnostics) { Text("Actividad y diagnóstico") }
     }

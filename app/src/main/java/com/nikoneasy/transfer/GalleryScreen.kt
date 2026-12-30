@@ -280,7 +280,7 @@ private fun OfflineGallery(connect: () -> Unit) {
             illustration = ChirpIllustration.FORGETFUL,
             modifier = Modifier.weight(1f)
         )
-        ChirpButton("Conectar cámara", onClick = connect)
+        SearchCameraButton(connect)
         Spacer(Modifier.height(28.dp))
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.SimCardDownload
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -79,13 +81,13 @@ internal fun chirpColors(): ColorScheme {
     }
 }
 
-internal enum class Destination(val label: String, val icon: Int) {
-    CONNECT("Cámara", R.drawable.chirp_camera),
-    GALLERY("Galería", R.drawable.chirp_gallery),
-    DOWNLOADS("Descargas", R.drawable.chirp_downloads),
-    SETTINGS("Ajustes", R.drawable.chirp_settings),
-    GUIDE("Guía de conexión", R.drawable.chirp_downloads),
-    EVENTS("Diagnóstico", R.drawable.chirp_settings)
+internal enum class Destination(val label: String) {
+    CONNECT("Cámara"),
+    GALLERY("Galería"),
+    DOWNLOADS("Descargas"),
+    SETTINGS("Ajustes"),
+    GUIDE("Guía de conexión"),
+    EVENTS("Diagnóstico")
 }
 
 internal val AppUiState.connected get() = status == ConnectionStatus.CONNECTED
@@ -154,13 +156,19 @@ internal fun ChirpNavigation(selected: Destination, navigate: (Destination) -> U
     HorizontalDivider(color = Color(0xFF2A2A2A))
     Row(Modifier.fillMaxWidth().background(NavBackground).padding(horizontal = 8.dp, vertical = 4.dp)
         .selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-        for (tab in listOf(Destination.CONNECT, Destination.GALLERY, Destination.DOWNLOADS, Destination.SETTINGS)) {
+        val tabs = listOf(
+            Destination.CONNECT to painterResource(R.drawable.chirp_camera),
+            Destination.GALLERY to painterResource(R.drawable.chirp_gallery),
+            Destination.DOWNLOADS to rememberVectorPainter(Icons.Outlined.SimCardDownload),
+            Destination.SETTINGS to painterResource(R.drawable.chirp_settings)
+        )
+        for ((tab, icon) in tabs) {
             val active = selected == tab
             val tint = if (active) MaterialTheme.colorScheme.primary else Color(0xFF999999)
             Column(Modifier.weight(1f).heightIn(min = 56.dp)
                 .selectable(active, role = Role.Tab, onClick = { navigate(tab) }).padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(painterResource(tab.icon), null, Modifier.size(24.dp), tint)
+                Icon(icon, null, Modifier.size(24.dp), tint)
                 Spacer(Modifier.height(4.dp))
                 Text(tab.label, color = tint, fontSize = 11.sp, lineHeight = 14.sp,
                     textAlign = TextAlign.Center, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
@@ -196,6 +204,11 @@ internal fun ChirpButton(label: String, enabled: Boolean = true, onClick: () -> 
 }
 
 @Composable
+internal fun SearchCameraButton(onClick: () -> Unit) {
+    ChirpButton("Buscar", onClick = onClick)
+}
+
+@Composable
 internal fun ChirpMessage(message: String, modifier: Modifier = Modifier) {
     Text(message, modifier.semantics { liveRegion = LiveRegionMode.Polite }
         .background(Color.White, RoundedCornerShape(16.dp))
@@ -204,16 +217,20 @@ internal fun ChirpMessage(message: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ChirpStatusRow(message: String, modifier: Modifier = Modifier) {
+internal fun ChirpStatusRow(status: ChirpStatus, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ChirpPortrait(Modifier.size(56.dp))
-        ChirpMessage(message, Modifier.weight(1f))
+        ChirpPortrait(status, Modifier.size(56.dp))
+        ChirpMessage(status.message, Modifier.weight(1f))
     }
 }
 
 @Composable
-internal fun ChirpPortrait(modifier: Modifier) {
-    Image(painterResource(R.drawable.chirp_portrait), "Chirp con su cámara",
-        modifier.clip(CircleShape), contentScale = ContentScale.Crop)
+internal fun ChirpPortrait(status: ChirpStatus, modifier: Modifier) {
+    if (status.showFullAvatar) {
+        InteractiveChirp(remember { ChirpGaze(animated = false) }, modifier.wrapContentSize())
+    } else {
+        Image(painterResource(R.drawable.chirp_portrait), "Chirp con su cámara",
+            modifier.clip(CircleShape), contentScale = ContentScale.Crop)
+    }
 }

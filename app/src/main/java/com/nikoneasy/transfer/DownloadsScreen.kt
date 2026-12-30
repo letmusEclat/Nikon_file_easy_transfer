@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun DownloadsScreen(chirpMessage: String, gallery: () -> Unit) {
+internal fun DownloadsScreen(chirp: ChirpStatus, gallery: () -> Unit) {
     val context = LocalContext.current
     val progress by TransferService.progress.collectAsStateWithLifecycle()
     var failed by remember { mutableStateOf(false) }
@@ -62,9 +62,9 @@ internal fun DownloadsScreen(chirpMessage: String, gallery: () -> Unit) {
     androidx.activity.compose.BackHandler(enabled = selecting) { selecting = false; chosen = emptySet() }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (progress.active || files.isNotEmpty()) {
-            ChirpStatusRow(chirpMessage, Modifier.padding(top = 8.dp))
+            ChirpStatusRow(chirp, Modifier.padding(top = 8.dp))
         } else if (media != null && !failed) {
-            ChirpMessage(chirpMessage, Modifier.fillMaxWidth())
+            ChirpMessage(chirp.message, Modifier.fillMaxWidth())
         }
         if (progress.active || progress.message.isNotEmpty()) {
             Column {

@@ -115,13 +115,17 @@ class RealCameraTest : Instrumentation() {
         return pixels
     }
 
-    private suspend fun controlBounds(label: String): Rect = withTimeout(5_000) {
+    private suspend fun controlBounds(
+        label: String, matches: (AccessibilityNodeInfo) -> Boolean = { true }
+    ): Rect = withTimeout(5_000) {
         withContext(Dispatchers.IO) {
             val automation = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
             val bounds = Rect()
             fun find(node: AccessibilityNodeInfo) {
-                if (node.text?.toString() == label || node.contentDescription?.toString() == label) {
-                    node.getBoundsInScreen(bounds)
+                if (node.text?.toString()?.lines()?.any { it.trim() == label } == true || node.contentDescription?.toString() == label) {
+                    var target: AccessibilityNodeInfo? = node
+                    while (target != null && !matches(target)) target = target.parent
+                    target?.getBoundsInScreen(bounds)
                 }
                 for (index in 0 until node.childCount) {
                     if (!bounds.isEmpty) break
@@ -251,30 +255,76 @@ class RealCameraTest : Instrumentation() {
         log("GIF en movimiento confirmado · $description")
     }
 
+    // Sample only the selected tab and its controls, never a photo or the full window.
+    private suspend fun verifyYellow(activity: MainActivity, tab: String, control: String) {
+        val yellow = 0xfff6e04d.toInt()
+        check(activity.getColor(R.color.chirp_yellow) == yellow)
+        val origin = IntArray(2)
+        activity.window.decorView.getLocationOnScreen(origin)
+        suspend fun measure(bounds: Rect): Int {
+            bounds.offset(-origin[0], -origin[1])
+            val frame = captureArea(activity, bounds, bounds.width(), bounds.height())
+            try {
+                val row = IntArray(frame.width)
+                var count = 0
+                for (y in 0 until frame.height) {
+                    frame.getPixels(row, 0, frame.width, 0, y, frame.width, 1)
+                    count += row.count { it == yellow }
+                }
+                return count
+            } finally {
+                frame.recycle()
+            }
+        }
+        val selected = controlBounds(tab) { it.isSelected }
+        val action = controlBounds(control) { it.isClickable }
+        // Wait for the touch ripple to clear before matching the exact accent color.
+        delay(350)
+        val tabPixels = measure(selected)
+        val actionPixels = measure(action)
+        log("$tab · #F6E04D · pestaña=$tabPixels · $control=$actionPixels")
+        check(tabPixels > 0 && actionPixels > 0)
+    }
+
     private suspend fun checkScreens(activity: MainActivity) {
         val vm = ViewModelProvider(activity)[MainViewModel::class.java]
-        withTimeout(5_000) { vm.state.first { it.settingsLoaded } }
-        check(!vm.state.value.settings.connectOnOpen && vm.state.value.status == ConnectionStatus.IDLE)
+        val initial = withTimeout(5_000) { vm.state.first { it.settingsLoaded } }
+        if (initial.settings.connectOnOpen && initial.settings.ssid.isNotBlank()) {
+            // Cancel this offline test's startup search without changing the user's preference.
+            val link = withTimeout(10_000) { vm.state.first { it.status != ConnectionStatus.IDLE } }
+            check(link.status.connecting)
+            vm.disconnect()
+            withTimeout(5_000) { vm.state.first { it.status == ConnectionStatus.DISCONNECTED } }
+        } else check(initial.status == ConnectionStatus.IDLE)
         awaitControl("ChirpLink")
         awaitControl("Estamos sin conexión.")
+        awaitControl("Buscar")
         verifyGaze(activity)
+        verifyYellow(activity, "Cámara", "Descargar fotos")
         val downloads = controlBounds("Descargar fotos")
         tap(downloads.centerX(), downloads.centerY())
         awaitControl("No hay fotos que mostrar")
-        awaitControl("Conectar cámara")
+        awaitControl("Buscar")
         verifyChirp(activity, "Chirp olvidadiza", 640f / 616f)
+        verifyYellow(activity, "Galería", "Buscar")
         log("Galería sin conexión confirmada")
         awaitControl("Descargas", click = true)
+        // "Ver galería" is also shown while MediaStore is still loading.
         withTimeout(10_000) {
-            while (!galleryAction(label = "Ver galería") && !galleryAction(label = "Compartir")) delay(200)
+            while (!galleryAction(label = "Aún no hay descargas") && !galleryAction(label = "Compartir")) {
+                check(!galleryAction(label = "No se pudieron consultar las descargas."))
+                delay(200)
+            }
         }
-        check(!galleryAction(label = "No se pudieron consultar las descargas."))
-        if (galleryAction(label = "Aún no hay descargas")) {
+        val emptyDownloads = galleryAction(label = "Aún no hay descargas")
+        if (emptyDownloads) {
             verifyChirp(activity, "Chirp dormida con su cámara", 560f / 495f)
         }
+        verifyYellow(activity, "Descargas", if (emptyDownloads) "Ver galería" else "Compartir")
         log("Descargas locales confirmadas")
         awaitControl("Ajustes", click = true)
         awaitControl("Guardar en")
+        verifyYellow(activity, "Ajustes", "Guardar en")
         awaitControl("Enlace automático")
         check(!galleryAction(label = "Mascota") && !galleryAction(label = "Mensajes y animaciones"))
         awaitControl("Cámara", click = true)
@@ -352,7 +402,7 @@ class RealCameraTest : Instrumentation() {
         val vm = ViewModelProvider(activity)[MainViewModel::class.java]
         try {
             withTimeout(5_000) { vm.state.first { it.settings.ssid.isNotBlank() } }
-            awaitControl("Conectar a la cámara", click = true)
+            awaitControl("Buscar", click = true)
             withTimeout(150_000) {
                 val link = session.state.first { it.status in setOf(ConnectionStatus.CONNECTED, ConnectionStatus.ERROR) }
                 check(link.status == ConnectionStatus.CONNECTED)

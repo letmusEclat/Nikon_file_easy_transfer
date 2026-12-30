@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun CameraSearch(state: AppUiState, chirpMessage: String, cancel: () -> Unit) {
+internal fun CameraSearch(state: AppUiState, chirp: ChirpStatus, cancel: () -> Unit) {
     val title = when (state.status) {
         ConnectionStatus.HANDSHAKING -> "Conectando con la cámara…"
         ConnectionStatus.RECONNECTING -> "Reconectando…"
@@ -51,7 +51,7 @@ internal fun CameraSearch(state: AppUiState, chirpMessage: String, cancel: () ->
                     fontSize = 18.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(14.dp))
                 SearchProgress()
-                ChirpStatusRow(chirpMessage, Modifier.widthIn(max = 420.dp).padding(start = 20.dp, end = 20.dp, top = 14.dp))
+                ChirpStatusRow(chirp, Modifier.widthIn(max = 420.dp).padding(start = 20.dp, end = 20.dp, top = 14.dp))
                 if (state.status == ConnectionStatus.RECONNECTING) {
                     Text(state.message, Modifier.padding(top = 8.dp), color = Subtext, fontSize = 13.sp)
                 }

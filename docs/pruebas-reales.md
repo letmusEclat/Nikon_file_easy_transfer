@@ -93,9 +93,13 @@ Con una tarjeta ordenada con al menos dos días de JPEG, `.\tools\Test-NikonDevi
 
 Para la revisión manual, con la cámara conectada abre la galería y selecciona un día sin fotos. Vuelve a **Filtros**, pulsa **Restablecer filtros** y **Último día**. Con una tarjeta de varios días, pulsa la flecha izquierda dos veces y la derecha una vez sin aplicar los pasos intermedios. Comprueba que cambia la fecha y que **Cancelar** vuelve al filtro inicial. Repite y pulsa **Aplicar** para ver solo las fotos de la fecha elegida. En el registro de conexión, las líneas «Fechas» indican los días vecinos y el número de lecturas de metadatos.
 
-## Prueba de las vistas en 0.1.22
+## Prueba de las vistas en 0.1.24
 
-Con el APK de la aplicación y el de instrumentación instalados, deja el teléfono desbloqueado y desactiva **Conectar al abrir la app**. Ejecuta `.\tools\Test-NikonDevice.ps1 -Mode screens` con la Nikon desconectada. La prueba recorre las cuatro pestañas y confirma que Chirp dice «Estamos sin conexión.» al iniciar. Con las animaciones de Android activadas, toca a la izquierda, a la derecha y debajo de los ojos de Chirp en Cámara. Comprueba en los píxeles de la pantalla que las pupilas se desplazan hacia el toque y vuelven al centro después de cuatro segundos. Toca «Descargar fotos» y verifica que se abre la galería sin conexión. Comprueba que la ardilla olvidadiza aparece en Galería sin conexión y la ardilla dormida en Descargas si está vacía. Verifica la descripción y las proporciones de cada imagen y comprueba que Ajustes ya no ofrece la opción de ocultar a Chirp. Cuando Android permite animaciones, compara en memoria varios fotogramas del área de la ardilla y exige que cambie la imagen y que el GIF esté en bucle. No guarda capturas ni inicia envíos o descargas. Los modos `navigation`, `gallery` y `viewer` usan la cámara física.
+Instala los APK de la aplicación y de instrumentación. Con la Nikon desconectada y el teléfono desbloqueado, ejecuta `.\tools\Test-NikonDevice.ps1 -Mode screens`. Si el enlace automático está activo, la prueba cancela la búsqueda inicial sin cambiar tu preferencia. Comprueba que Chirp dice «Estamos sin conexión.»
+
+En Cámara, Galería, Descargas y Ajustes, la prueba cuenta los píxeles de color `#F6E04D` de la pestaña activa y de un control de la vista. El registro debe incluir cuatro mediciones con ambos recuentos positivos. En Descargas comprueba «Ver galería» si está vacía o «Compartir» si hay archivos. No pulsa «Compartir».
+
+Con las animaciones de Android activadas, toca a la izquierda, a la derecha y debajo de los ojos de Chirp en Cámara. Comprueba en los píxeles de la pantalla que las pupilas se desplazan hacia el toque y vuelven al centro después de cuatro segundos. Toca «Descargar fotos» y verifica que se abre la galería sin conexión. Comprueba que la ardilla olvidadiza aparece en Galería sin conexión y la ardilla dormida en Descargas si está vacía. Verifica la descripción y las proporciones de cada imagen y comprueba que Ajustes ya no ofrece la opción de ocultar a Chirp. Cuando Android permite animaciones, compara en memoria varios fotogramas del área de la ardilla y exige que cambie la imagen y que el GIF esté en bucle. No guarda capturas ni inicia envíos o descargas. Los modos `navigation`, `gallery` y `viewer` usan la cámara física.
 
 ## Ejecución en Windows
 
@@ -112,7 +116,7 @@ Para probar la galería, ejecutar `.\tools\Test-NikonDevice.ps1 -Mode gallery`. 
 
 Para varios teléfonos, seleccionar el mismo dispositivo con `-s` en ADB y `-Serial` en el script.
 
-Con la cámara encendida y los permisos concedidos, ejecuta `.\tools\Test-NikonDevice.ps1 -Mode navigation` para comprobar la navegación. La prueba pulsa **Conectar a la cámara**, espera que la galería se abra sola y vuelve al inicio con la flecha. Luego entra otra vez y pulsa Atrás de Android. Verifica que el inicio siga visible y que ambas acciones conserven la misma sesión PTP. Al finalizar cierra la conexión de prueba.
+Con la cámara encendida y los permisos concedidos, ejecuta `.\tools\Test-NikonDevice.ps1 -Mode navigation` para comprobar la navegación. La prueba pulsa **Buscar**, espera que la galería se abra sola y vuelve al inicio con la flecha. Luego entra otra vez y pulsa Atrás de Android. Verifica que el inicio siga visible y que ambas acciones conserven la misma sesión PTP. Al finalizar cierra la conexión de prueba.
 
 Para comprobar la cancelación manual, inicia una búsqueda, pulsa **Cancelar y volver** mientras aparece el radar y comprueba que regresa al inicio. Repite con la flecha y con el gesto Atrás. Si el diálogo del sistema está abierto, ciérralo primero. En el intento siguiente verifica que la búsqueda se inicia aunque el anterior se acabe de cancelar.
 

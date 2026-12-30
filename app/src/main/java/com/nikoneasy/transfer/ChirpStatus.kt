@@ -4,6 +4,8 @@ import com.nikoneasy.transfer.service.TransferStage
 
 /** Only meaningful transitions change the message. File names and percentages stay in Downloads. */
 internal data class ChirpStatus(val connection: ConnectionStatus, val transfer: TransferStage) {
+    val showFullAvatar: Boolean get() = connection == ConnectionStatus.SEARCHING_WIFI
+
     val message: String
         get() = when (connection) {
             ConnectionStatus.IDLE, ConnectionStatus.DISCONNECTED -> "Estamos sin conexión."
