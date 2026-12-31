@@ -49,7 +49,7 @@ class RealCameraTest : Instrumentation() {
     }
 
     override fun onStart() {
-        if (mode !in setOf("production", "gallery", "viewer", "navigation", "screens", "dates")) {
+        if (mode !in setOf("production", "gallery", "viewer", "navigation", "screens", "dates", "nfc")) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "Specify -e mode before testing hardware") })
             return
         }
@@ -286,19 +286,30 @@ class RealCameraTest : Instrumentation() {
         check(tabPixels > 0 && actionPixels > 0)
     }
 
-    private suspend fun checkScreens(activity: MainActivity) {
-        val vm = ViewModelProvider(activity)[MainViewModel::class.java]
+    private suspend fun prepareDisconnected(vm: MainViewModel) {
         val initial = withTimeout(5_000) { vm.state.first { it.settingsLoaded } }
         if (initial.settings.connectOnOpen && initial.settings.ssid.isNotBlank()) {
-            // Cancel this offline test's startup search without changing the user's preference.
+            // Cancel the startup search without changing the user's preference.
             val link = withTimeout(10_000) { vm.state.first { it.status != ConnectionStatus.IDLE } }
             check(link.status.connecting)
             vm.disconnect()
             withTimeout(5_000) { vm.state.first { it.status == ConnectionStatus.DISCONNECTED } }
         } else check(initial.status == ConnectionStatus.IDLE)
+    }
+
+    private suspend fun checkScreens(activity: MainActivity) {
+        val vm = ViewModelProvider(activity)[MainViewModel::class.java]
+        prepareDisconnected(vm)
         awaitControl("ChirpLink")
         awaitControl("Estamos sin conexión.")
         awaitControl("Buscar")
+        if (android.nfc.NfcAdapter.getDefaultAdapter(activity) != null) {
+            awaitControl("Usar NFC", click = true)
+            awaitControl("Cancelar", click = true)
+            awaitControl("Buscar")
+            check(!vm.state.value.status.connecting)
+            log("Cancelación NFC confirmada")
+        }
         verifyGaze(activity)
         verifyYellow(activity, "Cámara", "Descargar fotos")
         val downloads = controlBounds("Descargar fotos")
@@ -402,7 +413,19 @@ class RealCameraTest : Instrumentation() {
         val vm = ViewModelProvider(activity)[MainViewModel::class.java]
         try {
             withTimeout(5_000) { vm.state.first { it.settings.ssid.isNotBlank() } }
-            awaitControl("Buscar", click = true)
+            if (mode == "nfc") {
+                prepareDisconnected(vm)
+                check(android.nfc.NfcAdapter.getDefaultAdapter(activity)?.isEnabled == true)
+                val before = ConnectionLog.lines.value.toSet()
+                awaitControl("Usar NFC", click = true)
+                log("Acerca el celular a la marca N y activa el Wi‑Fi de la Nikon tras el toque")
+                withTimeout(40_000) {
+                    ConnectionLog.lines.first { lines ->
+                        lines.any { it !in before && it.contains("NFC · iniciando conexión con la red guardada") }
+                    }
+                }
+                log("Lectura NFC confirmada")
+            } else awaitControl("Buscar", click = true)
             withTimeout(150_000) {
                 val link = session.state.first { it.status in setOf(ConnectionStatus.CONNECTED, ConnectionStatus.ERROR) }
                 check(link.status == ConnectionStatus.CONNECTED)
@@ -410,6 +433,10 @@ class RealCameraTest : Instrumentation() {
                 log("D5600 confirmada · sesión ${link.generation}")
                 awaitControl("Filtros de la galería")
                 log("Galería automática confirmada")
+                if (mode == "nfc") {
+                    check(session.state.value == link && app.client.hasEventChannel)
+                    return@withTimeout
+                }
                 if (mode == "navigation") {
                     awaitControl("Volver al inicio", click = true)
                     awaitControl("Descargar fotos")

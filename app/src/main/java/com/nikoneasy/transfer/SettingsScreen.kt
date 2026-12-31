@@ -57,7 +57,7 @@ internal fun SettingsScreen(
         ChirpRow(R.drawable.chirp_help, "Ayuda", "Guía de conexión") { navigate(Destination.GUIDE) }
     }
     when (panel) {
-        Setting.NETWORK -> CameraSettingsDialog(state, update, connect, disconnect, { panel = null })
+        Setting.NETWORK -> CameraSettingsDialog(state, update, connect, disconnect) { panel = null }
         Setting.LINK -> AlertDialog(onDismissRequest = { panel = null }, title = { Text("Enlace automático") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,7 +102,8 @@ internal fun SettingsScreen(
 
 @Composable
 internal fun CameraSettingsDialog(
-    state: AppUiState, update: (CameraSettings) -> Unit, connect: () -> Unit, disconnect: () -> Unit, close: () -> Unit
+    state: AppUiState, update: (CameraSettings) -> Unit, connect: () -> Unit, disconnect: () -> Unit,
+    fromNfc: Boolean = false, close: () -> Unit
 ) {
     val settings = state.settings
     var network by remember { mutableStateOf(settings.ssid) }
@@ -119,7 +120,8 @@ internal fun CameraSettingsDialog(
                 Text("Conectada por Wi-Fi")
                 state.device?.let { Text("Firmware ${it.deviceVersion}", color = Subtext) }
             } else {
-                Text("Copia los datos de «Establecer conexión Wi-Fi» de la cámara.")
+                Text(if (fromNfc) "Etiqueta NFC leída. Abre Configuración → Wi‑Fi → Establecer conexión Wi‑Fi en la Nikon y verifica los datos antes de guardarlos."
+                    else "Copia los datos de «Establecer conexión Wi-Fi» de la cámara.")
                 OutlinedTextField(network, { network = it }, singleLine = true, label = { Text("Nombre de red (SSID)") })
                 OutlinedTextField(password, { password = it }, singleLine = true, label = { Text("Contraseña Wi-Fi") },
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),

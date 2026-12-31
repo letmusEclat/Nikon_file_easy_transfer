@@ -1,7 +1,7 @@
 param(
     [string]$Adb = (Join-Path $PSScriptRoot '..\.gradle\sdk\platform-tools\adb.exe'),
     [string]$Serial,
-    [ValidateSet("production", "gallery", "viewer", "navigation", "screens", "dates")][string]$Mode = "production"
+    [ValidateSet("production", "gallery", "viewer", "navigation", "screens", "dates", "nfc")][string]$Mode = "production"
 )
 
 # Only results from this invocation count. Never replay a previous success.
@@ -27,6 +27,8 @@ $passed = if ($Mode -eq "screens") {
     $yellow = @($results -match '#F6E04D.*=[1-9][0-9]* .*=[1-9][0-9]*\s*$')
     ($yellow.Count -eq 4) -and ($results -match 'Galer.a sin conexi.n confirmada') -and
         ($results -match 'Descargas locales confirmadas') -and ($results -match 'Ajustes e inicio confirmados')
+} elseif ($Mode -eq "nfc") {
+    ($results -match 'Lectura NFC confirmada') -and ($results -match 'Galer.a autom.tica confirmada')
 } elseif ($Mode -eq "viewer") {
     ($results -match 'Avance en visor confirmado') -and ($results -match 'Regreso a la primera foto en alta calidad confirmado')
 } elseif ($Mode -eq "navigation") {

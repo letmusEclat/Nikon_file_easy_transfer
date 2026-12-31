@@ -57,6 +57,7 @@ internal fun ConnectionHome(
             InteractiveChirp(gaze, Modifier.widthIn(max = 210.dp).fillMaxWidth())
         }
         if (failed) Text(state.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+        if (!connected) CameraSearchActions(state, connect, update)
         ChirpRow(R.drawable.chirp_gallery, "Descargar fotos", note) { navigate(Destination.GALLERY) }
         ChirpRow(R.drawable.chirp_camera, "Disparo remoto", "Live View · No disponible") { remoteInfo = true }
         ChirpRow(R.drawable.chirp_link, "Enlace automático", "Conectar al abrir la app",
@@ -68,7 +69,6 @@ internal fun ConnectionHome(
             ChirpButton("Descargar todo") { confirmAll = true }
             TextButton(onClick = disconnect) { Text("Desconectar") }
         } else {
-            SearchCameraButton(connect)
             TextButton(onClick = { navigate(Destination.GUIDE) }) { Text("Guía de conexión") }
         }
     }
@@ -105,6 +105,7 @@ internal fun ConnectionGuide(chirp: ChirpStatus, settings: () -> Unit, connect: 
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        Text("Si tu celular tiene NFC, pulsa «Usar NFC» en Cámara y acerca el celular a la marca N. El toque inicia la búsqueda y las fotos pasan por Wi‑Fi.", color = Subtext)
         SearchCameraButton(connect)
         TextButton(onClick = settings) { Text("Abrir ajustes de conexión") }
         TextButton(onClick = diagnostics) { Text("Actividad y diagnóstico") }
