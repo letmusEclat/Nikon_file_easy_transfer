@@ -79,13 +79,16 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
     val rows = remember(state.objects, state.filter.day) { groupByDay(state.objects, state.filter.day) }
     val scope = rememberCoroutineScope()
     var needsNetwork by rememberSaveable { mutableStateOf(false) }
-    val start: () -> Unit = {
+    var fromNfc by rememberSaveable { mutableStateOf(false) }
+    fun startConnection(nfc: Boolean) {
+        fromNfc = nfc
         if (viewModel.state.value.settings.ssid.isBlank()) needsNetwork = true
         else {
             tab = Destination.CONNECT
             permissionLauncher.launch(permissions)
         }
     }
+    val start: () -> Unit = { startConnection(false) }
     LaunchedEffect(state.settingsLoaded) {
         if (state.settingsLoaded && viewModel.takeAutoConnect() && tab == Destination.CONNECT) start()
     }
@@ -110,7 +113,7 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
     val secondary = tab == Destination.EVENTS || tab == Destination.GUIDE
     val offlineGallery = tab == Destination.GALLERY && !state.connected && !state.status.connecting
     val gaze = rememberChirpGaze(tab == Destination.CONNECT && !searching)
-    val chirp = rememberChirpStatus(state.status)
+    val chirp = rememberChirpStatus(state.status, fromNfc && state.openGalleryOnConnect)
     MaterialTheme(colorScheme = chirpColors(), typography = ChirpType) {
         Surface(Modifier.fillMaxSize(), color = Night, contentColor = Color.White) {
             Column(Modifier.fillMaxSize().chirpTouches(gaze, MaterialTheme.colorScheme.primary).windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -127,7 +130,7 @@ private fun NikonApp(viewModel: MainViewModel = viewModel()) {
                             if (tab == Destination.GALLERY && !offlineGallery) backToHome else null)
                         Box(Modifier.weight(1f)) {
                             when (tab) {
-                                Destination.CONNECT -> ConnectionHome(state, gaze, chirp.message, start, viewModel::disconnect,
+                                Destination.CONNECT -> ConnectionHome(state, gaze, chirp, start, { startConnection(true) }, viewModel::disconnect,
                                     viewModel::updateSettings, {
                                         viewModel.downloadAll(context)
                                         navigate(Destination.DOWNLOADS)

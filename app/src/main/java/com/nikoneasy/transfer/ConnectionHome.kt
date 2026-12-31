@@ -1,10 +1,13 @@
 package com.nikoneasy.transfer
 
+import android.nfc.NfcAdapter
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import com.nikoneasy.transfer.storage.chirpDownloads
 import kotlinx.coroutines.flow.catch
@@ -18,8 +21,9 @@ import androidx.compose.ui.unit.dp
 internal fun ConnectionHome(
     state: AppUiState,
     gaze: ChirpGaze?,
-    chirpMessage: String,
+    chirp: ChirpStatus,
     connect: () -> Unit,
+    connectNfc: () -> Unit,
     disconnect: () -> Unit,
     update: (CameraSettings) -> Unit,
     downloadAll: () -> Unit,
@@ -31,6 +35,9 @@ internal fun ConnectionHome(
     val count = state.objects.size
     val connected = state.connected
     val failed = state.status == ConnectionStatus.ERROR
+    val activity = LocalActivity.current
+    val adapter = remember(activity) { activity?.let { NfcAdapter.getDefaultAdapter(it) } }
+    var nfcOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val newCount = if (connected && count > 0) {
         val local by remember(context) {
@@ -50,14 +57,17 @@ internal fun ConnectionHome(
         state.isLoadingObjects -> "Consultando la cámara…"
         else -> "Ver fotos en la cámara"
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+    val scroll = rememberScrollState()
+    LaunchedEffect(nfcOpen) { if (nfcOpen) scroll.scrollTo(0) }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (gaze != null) {
-            ChirpMessage(chirpMessage, Modifier.fillMaxWidth())
-            InteractiveChirp(gaze, Modifier.widthIn(max = 210.dp).fillMaxWidth())
+        if (nfcOpen && !connected && activity != null && adapter != null) {
+            NfcConnectionPanel(activity, adapter, state, gaze, chirp, update, connectNfc) { nfcOpen = false }
+            return@Column
         }
+        ChirpHomeAvatar(chirp, gaze)
         if (failed) Text(state.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-        if (!connected) CameraSearchActions(state, connect, update)
+        if (!connected) CameraSearchActions(connect, adapter != null, state.settingsLoaded) { nfcOpen = true }
         ChirpRow(R.drawable.chirp_gallery, "Descargar fotos", note) { navigate(Destination.GALLERY) }
         ChirpRow(R.drawable.chirp_camera, "Disparo remoto", "Live View · No disponible") { remoteInfo = true }
         ChirpRow(R.drawable.chirp_link, "Enlace automático", "Conectar al abrir la app",
@@ -81,6 +91,12 @@ internal fun ConnectionHome(
     }
     if (remoteInfo) InfoDialog("Disparo remoto",
         "Esta versión de ChirpLink permite ver y descargar fotos de la D5600. El control del obturador y Live View aún no están disponibles.") { remoteInfo = false }
+}
+
+@Composable
+internal fun ChirpHomeAvatar(chirp: ChirpStatus, gaze: ChirpGaze?) {
+    ChirpMessage(chirp.message, Modifier.fillMaxWidth())
+    if (gaze != null) InteractiveChirp(gaze, Modifier.widthIn(max = 210.dp).fillMaxWidth())
 }
 
 @Composable

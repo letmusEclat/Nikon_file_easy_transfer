@@ -1,13 +1,44 @@
 package com.nikoneasy.transfer
 
+import com.nikoneasy.transfer.nfc.ScanResult
 import com.nikoneasy.transfer.service.TransferStage
 
+internal enum class NfcStage(val message: String) {
+    WAITING("Acércame a tu Nikon…"),
+    DISABLED("¡Activa el NFC de tu celular!"),
+    DETECTED("¡Encontré tu Nikon!"),
+    CONNECTING("Estamos estableciendo la conexión…"),
+    UNKNOWN("Esta etiqueta no parece ser de tu Nikon."),
+    READ_ERROR("No pude leer tu Nikon. ¿Lo intentamos otra vez?"),
+    TIMEOUT("No encontré tu cámara.");
+
+    companion object {
+        fun forScan(result: ScanResult?) = when (result) {
+            null -> WAITING
+            ScanResult.Disabled -> DISABLED
+            is ScanResult.Found -> DETECTED
+            is ScanResult.Unknown -> UNKNOWN
+            ScanResult.Error -> READ_ERROR
+            ScanResult.Timeout -> TIMEOUT
+        }
+
+        fun forConnection(connection: ConnectionStatus, fromNfc: Boolean): NfcStage? {
+            val starting = connection == ConnectionStatus.SEARCHING_WIFI || connection == ConnectionStatus.HANDSHAKING
+            return if (fromNfc && starting) CONNECTING else null
+        }
+    }
+}
+
 /** Only meaningful transitions change the message. File names and percentages stay in Downloads. */
-internal data class ChirpStatus(val connection: ConnectionStatus, val transfer: TransferStage) {
-    val showFullAvatar: Boolean get() = connection == ConnectionStatus.SEARCHING_WIFI
+internal data class ChirpStatus(
+    val connection: ConnectionStatus,
+    val transfer: TransferStage,
+    val nfc: NfcStage? = null
+) {
+    val showFullAvatar: Boolean get() = connection == ConnectionStatus.SEARCHING_WIFI || nfc != null
 
     val message: String
-        get() = when (connection) {
+        get() = nfc?.message ?: when (connection) {
             ConnectionStatus.IDLE, ConnectionStatus.DISCONNECTED -> "Estamos sin conexión."
             ConnectionStatus.SEARCHING_WIFI -> "Estoy buscando tu Nikon…"
             ConnectionStatus.HANDSHAKING -> "Ya encontré tu Nikon. Conectando…"

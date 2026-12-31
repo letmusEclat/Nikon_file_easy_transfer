@@ -303,9 +303,12 @@ class RealCameraTest : Instrumentation() {
         awaitControl("ChirpLink")
         awaitControl("Estamos sin conexión.")
         awaitControl("Buscar")
-        if (android.nfc.NfcAdapter.getDefaultAdapter(activity) != null) {
+        android.nfc.NfcAdapter.getDefaultAdapter(activity)?.let { adapter ->
             awaitControl("Usar NFC", click = true)
+            awaitControl(if (adapter.isEnabled) "Acércame a tu Nikon…" else "¡Activa el NFC de tu celular!")
+            awaitControl("Chirp con su cámara")
             awaitControl("Cancelar", click = true)
+            awaitControl("Estamos sin conexión.")
             awaitControl("Buscar")
             check(!vm.state.value.status.connecting)
             log("Cancelación NFC confirmada")
@@ -418,8 +421,10 @@ class RealCameraTest : Instrumentation() {
                 check(android.nfc.NfcAdapter.getDefaultAdapter(activity)?.isEnabled == true)
                 val before = ConnectionLog.lines.value.toSet()
                 awaitControl("Usar NFC", click = true)
+                awaitControl("Acércame a tu Nikon…")
                 log("Acerca el celular a la marca N y activa el Wi‑Fi de la Nikon tras el toque")
                 withTimeout(40_000) {
+                    while (!galleryAction(label = "¡Encontré tu Nikon!")) delay(80)
                     ConnectionLog.lines.first { lines ->
                         lines.any { it !in before && it.contains("NFC · iniciando conexión con la red guardada") }
                     }

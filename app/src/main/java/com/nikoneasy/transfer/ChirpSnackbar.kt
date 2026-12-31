@@ -14,10 +14,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nikoneasy.transfer.service.TransferService
 
 @Composable
-internal fun rememberChirpStatus(connection: ConnectionStatus): ChirpStatus {
+internal fun rememberChirpStatus(connection: ConnectionStatus, fromNfc: Boolean): ChirpStatus {
     val progress = TransferService.progress.collectAsStateWithLifecycle()
     val stage by remember(progress) { derivedStateOf { progress.value.stage } }
-    return remember(connection, stage) { ChirpStatus(connection, stage) }
+    return remember(connection, stage, fromNfc) {
+        ChirpStatus(connection, stage, NfcStage.forConnection(connection, fromNfc))
+    }
 }
 
 @Composable

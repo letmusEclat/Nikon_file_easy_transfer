@@ -4,7 +4,7 @@ Aplicación Android nativa y ligera para explorar y transferir fotografías desd
 
 ## Estado
 
-La versión 0.1.26 conecta el teléfono al punto de acceso Wi-Fi de la cámara, abre la sesión PTP/IP y entra automáticamente en la galería de miniaturas con selección múltiple. Muestra primero las tomas más recientes y añade grupos de hasta 30 archivos al desplazarte. Las instalaciones nuevas guardan fotos en `Pictures/ChirpLink` y vídeos en `DCIM/ChirpLink`. Si ya elegiste otra ubicación se conserva esa preferencia. El servicio en primer plano comprueba la longitud de cada archivo antes de publicarlo.
+La versión 0.1.27 conecta el teléfono al punto de acceso Wi-Fi de la cámara, abre la sesión PTP/IP y entra automáticamente en la galería de miniaturas con selección múltiple. Muestra primero las tomas más recientes y añade grupos de hasta 30 archivos al desplazarte. Las instalaciones nuevas guardan fotos en `Pictures/ChirpLink` y vídeos en `DCIM/ChirpLink`. Si ya elegiste otra ubicación se conserva esa preferencia. El servicio en primer plano comprueba la longitud de cada archivo antes de publicarlo.
 
 Mientras la app está visible, una consulta ligera de almacenamiento mantiene activa la sesión en las pausas. La pantalla se mantiene encendida al explorar la galería conectada. Si se interrumpe la sesión, la app intenta recuperar primero PTP sobre el enlace Wi-Fi disponible. La reconexión automática se puede desactivar en Ajustes. Un archivo interrumpido vuelve a empezar desde el primer byte y se reintenta hasta dos veces.
 
@@ -28,8 +28,10 @@ La [guía de Nikon](https://nikonimglib.com/snbr/onlinehelp/es/07_appendix_02.ht
 
 1. En el teléfono desbloqueado, abre **Cámara → Usar NFC**. Si está desactivado, abre los ajustes de NFC y vuelve a ChirpLink. En teléfonos sin lector puedes usar **Buscar**.
 2. En la D5600, abre **Configuración → Conectar con dispositivo inteligente**. Acerca la antena del celular a la marca **N** de la cámara. El lector espera hasta 35 segundos y se detiene al salir.
-3. Al detectar una etiqueta compatible, separa el teléfono y activa **Configuración → Wi‑Fi → Establecer conexión Wi‑Fi** en la cámara. Con una red guardada, la solicitud de conexión se inicia al leer la etiqueta. Acepta el aviso de Android.
+3. Cuando Chirp diga «¡Encontré tu Nikon!», separa el teléfono y activa **Configuración → Wi‑Fi → Establecer conexión Wi‑Fi** en la cámara. Con la red guardada, tras 1,5 segundos la app inicia la conexión. Acepta el aviso de Android.
 4. Si falta la red o cambian las credenciales, comprueba el nombre y la contraseña en la pantalla de la Nikon antes de pulsar **Guardar y conectar**. Si la cámara tarda en activar su red, deja el Wi‑Fi encendido y pulsa **Buscar**.
+
+El bocadillo de Chirp en Cámara indica si debes activar NFC, acercar el celular o repetir la lectura. Si se agota el tiempo, se detecta otra etiqueta o falla la lectura, pulsa **Leer otra vez**. **Cancelar** y el gesto Atrás cierran el lector. «¡Estamos conectados!» aparece cuando la Nikon confirma la sesión PTP/IP.
 
 La compatibilidad con la etiqueta de la D5600 está pendiente de prueba física. El lector identifica registros NDEF de Nikon y SnapBridge, nombres D5600 compatibles y configuraciones Wi‑Fi WSC compatibles cuando existen. No presupone que la cámara incluya la clave. Una etiqueta desconocida no inicia la conexión. El diagnóstico omite la contraseña, el contenido y el identificador de la etiqueta.
 

@@ -20,7 +20,7 @@ internal sealed interface ScanResult {
     class Found(val camera: CameraTag) : ScanResult
 }
 
-/** Own the reader only while the explicit NFC dialog is open and the activity is resumed. */
+/** Only listen while the NFC panel is visible and the activity is resumed. */
 @Composable
 internal fun CameraNfcReader(
     activity: Activity, adapter: NfcAdapter, ssid: String, onResult: (ScanResult) -> Unit

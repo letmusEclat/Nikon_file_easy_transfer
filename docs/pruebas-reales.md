@@ -93,7 +93,7 @@ Con una tarjeta ordenada con al menos dos días de JPEG, `.\tools\Test-NikonDevi
 
 Para la revisión manual, con la cámara conectada abre la galería y selecciona un día sin fotos. Vuelve a **Filtros**, pulsa **Restablecer filtros** y **Último día**. Con una tarjeta de varios días, pulsa la flecha izquierda dos veces y la derecha una vez sin aplicar los pasos intermedios. Comprueba que cambia la fecha y que **Cancelar** vuelve al filtro inicial. Repite y pulsa **Aplicar** para ver solo las fotos de la fecha elegida. En el registro de conexión, las líneas «Fechas» indican los días vecinos y el número de lecturas de metadatos.
 
-## Prueba de las vistas en 0.1.26
+## Prueba de las vistas en 0.1.27
 
 Instala los APK de la aplicación y de instrumentación. Con la Nikon desconectada y el teléfono desbloqueado, ejecuta `.\tools\Test-NikonDevice.ps1 -Mode screens`. Si el enlace automático está activo, la prueba cancela la búsqueda inicial sin cambiar tu preferencia. Comprueba que Chirp dice «Estamos sin conexión.»
 
@@ -103,10 +103,10 @@ Con las animaciones de Android activadas, toca a la izquierda, a la derecha y de
 
 ## Prueba NFC con la Nikon física
 
-En un teléfono con NFC, el modo `screens` también abre el lector, lo cancela y verifica que la búsqueda no se inicie. Para comprobar el recorrido completo, instala los dos APK como se indica abajo, guarda la red correcta en la app y activa NFC. Usa ADB por USB si el móvil pierde la depuración inalámbrica al cambiar de red. Haz la prueba sin transferencias en curso.
+En un teléfono con NFC, el modo `screens` comprueba el mensaje de Chirp según esté activo o desactivado el lector. Al cancelar, debe volver a «Estamos sin conexión.» y mostrar **Buscar**. Para comprobar el recorrido completo, instala los dos APK como se indica abajo, guarda la red correcta en la app y activa NFC. Usa ADB por USB si el móvil pierde la depuración inalámbrica al cambiar de red. Haz la prueba sin transferencias en curso.
 
 1. Abre **Conectar con dispositivo inteligente** en la D5600 y deja el celular desbloqueado. Ejecuta `.\tools\Test-NikonDevice.ps1 -Mode nfc`. Esta prueba cancela la búsqueda inicial si el enlace automático está activo.
-2. Cuando se abra **Conectar por NFC**, acerca el celular a la marca N. Al detectar la etiqueta, separa el teléfono, activa **Establecer conexión Wi‑Fi** en la D5600 y acepta el aviso de Android.
+2. Cuando Chirp diga «Acércame a tu Nikon…», acerca el celular a la marca N. La prueba espera «¡Encontré tu Nikon!». Separa el teléfono, activa **Establecer conexión Wi‑Fi** en la D5600 y acepta el aviso de Android.
 3. El modo `nfc` exige una lectura NFC nueva que inicie la solicitud de red, una sesión PTP/IP con una D5600, el canal de eventos activo y la apertura de la galería. Cierra la sesión al terminar. Si aparece una ventana para cambiar credenciales, cancela la prueba y verifica la configuración.
 
 En caso de error, copia el registro desde el indicador de conexión. Las entradas NFC indican si hubo un problema de lectura, una etiqueta desconocida o un paso a Wi‑Fi. El [modo lector de Android](https://developer.android.com/reference/android/nfc/NfcAdapter#enableReaderMode(android.app.Activity,%20android.nfc.NfcAdapter.ReaderCallback,%20int,%20android.os.Bundle)) solo funciona con la aplicación en primer plano.
